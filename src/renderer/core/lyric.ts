@@ -4,13 +4,13 @@ import { lyric, setLines, setOffset, setTempOffset, setText } from '@renderer/st
 import { coverAccent, coverPalette, isPlay, musicInfo } from '@renderer/store/player/state'
 import { setStatusText } from '@renderer/store/player/action'
 import { playProgress } from '@renderer/store/player/playProgress'
-import { markRawList } from '@common/utils/vueTools'
+import { markRawList, watch } from '@common/utils/vueTools'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 import { onNewDesktopLyricProcess } from '@renderer/utils/ipc'
 import { pause as pausePlayer, play as playPlayer, playNext, playPrev, togglePlay } from '@renderer/core/player'
 import { getCoverPalette } from '@renderer/utils/coverPalette'
 import { resolveCoverColors } from '@renderer/utils/coverAccentCache'
-import { computeDetailAccent, DETAIL_FONT_BRIGHT, DETAIL_LYRIC_SHADOW } from '@renderer/utils/detailAccent'
+import { computeDetailAccent, computeControlColor, DETAIL_FONT_BRIGHT, DETAIL_LYRIC_SHADOW } from '@renderer/utils/detailAccent'
 
 const getCurrentTime = () => {
   return getPlayerCurrentTime() * 1000
@@ -27,11 +27,32 @@ const getMaxTimeMs = () => (playProgress.maxPlayTime || 0) * 1000
 
 // Luminous Harmonic: 歌词窗/灵动岛要和详情页「取同一套色」，所以把详情页那套
 // 强调色（--detail-accent-bright）与中性文字色（--detail-font-bright）一并推过去。
+/**
+ * 主题模式的强调色。
+ *
+ * 为什么不能直接把 `var(--color-primary)` 交给歌词窗：
+ * 主题主色是给**浅色界面**设计的（例如流光浅界的主色是深蓝 rgb(0,74,198)），
+ * 而灵动岛是一张**深色卡片**（基底 #15161a）。深蓝压在近黑底上几乎看不清，
+ * 于是表现为"只有暗夜拾光这类深色主题才正常，其他主题全糊"。
+ *
+ * 这里在主窗里把主色解析成具体 RGB，再按「与卡片底至少 3:1」提亮，
+ * 既保留主题色相，又保证任何主题下都清晰。
+ */
+const ISLAND_CARD_BG = 'rgb(58, 55, 64)'
+const getThemeIslandAccent = () => {
+  let primary = ''
+  try {
+    primary = getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim()
+  } catch (_) { /* ignore */ }
+  if (!primary) primary = 'rgb(7, 197, 86)'
+  return computeControlColor({ accent: primary, cardBackground: ISLAND_CARD_BG, minRatio: 3 })
+}
+
 const getDetailColors = () => {
   // 取色来源：detail = 跟详情页（封面取色）/ theme = 跟主题色
   const useTheme = appSetting['desktopLyric.island.colorSource'] == 'theme'
   const accent = useTheme
-    ? { accentBright: 'var(--color-primary)' }
+    ? { accentBright: getThemeIslandAccent() }
     : computeDetailAccent({
       coverAccent: coverAccent.value,
       backgroundMode: appSetting['playDetail.backgroundMode'],
@@ -223,6 +244,17 @@ export const init = () => {
   window.app_event.on('picUpdated', () => {
     sendInfo()
     void refreshCoverColors()
+  })
+
+  /**
+   * 主题切换后重推一次信息。
+   *
+   * 主题模式下强调色是**按当前主题主色实时算**的（见 getThemeIslandAccent），
+   * 不重推的话歌词窗会一直沿用上一条 set_info 里的旧色，
+   * 表现为"换了主题岛还是老颜色"。
+   */
+  watch(() => appSetting['theme.id'], () => {
+    sendInfo()
   })
 }
 

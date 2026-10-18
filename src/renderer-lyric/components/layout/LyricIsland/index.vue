@@ -378,21 +378,17 @@ export default {
     /**
      * 岛内歌词文字颜色。
      *
-     * 关键：**歌词文字不要用封面强调色**。
-     * `--detail-accent-bright` 是为了让进度条在详情页那张亮背景上清晰而**刻意压暗**过的，
-     * 直接拿来当暗卡上的歌词文字，就会呈现"很脏的灰色"，而且换歌时跟着封面变来变去
-     * （用户反馈：刚打开正常，播着播着就变脏）。
-     *
-     * 所以：跟随详情页时取详情页的**文字色** `--detail-font-bright`（亮白、恒定）；
-     * 用户手动设过颜色时用自己的颜色。强调色只留给进度条与控件（--island-ctrl-color）。
+     *  · 当前行（正在播放句）= 详情页同一句的颜色 `--detail-accent-bright`
+     *  · 其他行 = **纯白 #fff**（用户要求：纯白就不会脏，不需要压暗流光）
+     *  · 用户在设置里手动改过颜色（colorFollowDetail = false）时用用户自己的颜色
      */
     const isColorFollowDetail = computed(() => setting['desktopLyric.style.colorFollowDetail'] !== false)
     const islandLyricPlayed = computed(() => isColorFollowDetail.value
-      ? 'var(--detail-font-bright, #f4f5f7)'
-      : (setting['desktopLyric.style.lyricPlayedColor'] || '#f4f5f7'))
+      ? 'var(--detail-accent-bright, var(--color-primary))'
+      : (setting['desktopLyric.style.lyricPlayedColor'] || 'var(--detail-accent-bright, var(--color-primary))'))
     const islandLyricUnplay = computed(() => isColorFollowDetail.value
-      ? 'var(--detail-font-bright, #f4f5f7)'
-      : (setting['desktopLyric.style.lyricUnplayColor'] || '#f4f5f7'))
+      ? '#ffffff'
+      : (setting['desktopLyric.style.lyricUnplayColor'] || '#ffffff'))
 
     const islandStyles = computed(() => ({
       // 不透明度只作用于流光层，避免整层相乘导致越调越淡
@@ -1107,8 +1103,8 @@ export default {
 }
 .lrcPrev,
 .lrcNext {
-  // 40% 在暗卡上会被流光底色染成"脏灰"，提到 62% 后非当前行是干净的浅色
-  opacity: .62;
+  // 暗卡上 40% 会被流光底色染成"脏灰"，72% 后非当前行是干净的浅色（与详情页 .55 观感接近）
+  opacity: .72;
   font-size: calc(var(--island-font-size, 15px) * .82);
 }
 .lrcActive {
@@ -1137,8 +1133,8 @@ export default {
     to right,
     var(--island-lyric-played, var(--detail-font-bright, var(--color-font))) 0,
     var(--island-lyric-played, var(--detail-font-bright, var(--color-font))) var(--word-progress, 0%),
-    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) var(--word-progress, 0%),
-    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) 100%
+    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 86%, transparent) var(--word-progress, 0%),
+    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 86%, transparent) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
