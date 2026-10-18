@@ -375,6 +375,25 @@ export default {
       cardBackground: 'rgb(58, 55, 64)',
     }))
 
+    /**
+     * 岛内歌词文字颜色。
+     *
+     * 关键：**歌词文字不要用封面强调色**。
+     * `--detail-accent-bright` 是为了让进度条在详情页那张亮背景上清晰而**刻意压暗**过的，
+     * 直接拿来当暗卡上的歌词文字，就会呈现"很脏的灰色"，而且换歌时跟着封面变来变去
+     * （用户反馈：刚打开正常，播着播着就变脏）。
+     *
+     * 所以：跟随详情页时取详情页的**文字色** `--detail-font-bright`（亮白、恒定）；
+     * 用户手动设过颜色时用自己的颜色。强调色只留给进度条与控件（--island-ctrl-color）。
+     */
+    const isColorFollowDetail = computed(() => setting['desktopLyric.style.colorFollowDetail'] !== false)
+    const islandLyricPlayed = computed(() => isColorFollowDetail.value
+      ? 'var(--detail-font-bright, #f4f5f7)'
+      : (setting['desktopLyric.style.lyricPlayedColor'] || '#f4f5f7'))
+    const islandLyricUnplay = computed(() => isColorFollowDetail.value
+      ? 'var(--detail-font-bright, #f4f5f7)'
+      : (setting['desktopLyric.style.lyricUnplayColor'] || '#f4f5f7'))
+
     const islandStyles = computed(() => ({
       // 不透明度只作用于流光层，避免整层相乘导致越调越淡
       fontFamily: setting['desktopLyric.style.font'] ?? undefined,
@@ -389,6 +408,9 @@ export default {
       // 文字不跟着变透明 —— 否则调低时会整片糊掉看不清。
       '--island-surface-opacity': String(Math.max(0.15, Math.min(1, (setting['desktopLyric.island.opacity'] ?? 100) / 100))),
       '--island-ctrl-color': controlColor.value,
+      // 歌词文字色（不走封面强调色，见上面的说明）
+      '--island-lyric-played': islandLyricPlayed.value,
+      '--island-lyric-unplay': islandLyricUnplay.value,
     }))
 
     // ---- 右键菜单 ----
@@ -859,14 +881,13 @@ export default {
   }
 }
 
-// 逐行歌词（无字级时间戳）时，整行同样取详情页强调色。
-// 依据：详情页 `&.line-mode.active .font-lrc` 与 `&.font-mode.active .font-lrc`
-// 是**同一条规则**，都取 var(--detail-accent-bright)。所以逐行/逐字都该上色，
-// 这样收起态胶囊、展开态卡片、任务栏歌词与详情页四者一致。
+// 逐行歌词（无字级时间戳）时，整行取「文字高亮色」。
+// 与展开态卡片、逐字模式共用 --island-lyric-played，不再用封面强调色
+// （强调色为详情页亮背景压暗过，暗卡上会发脏）。
 // 例外：没有曲目信息（未开始播放）时不取色，避免"暂无歌词"占位也被染色。
 .miniLyricPlain {
-  // 统一取色入口：默认跟随详情页，用户手动改色后由 useTheme 解析成自定义色
-  color: var(--color-lyric-played, var(--detail-accent-bright, var(--color-font)));
+  // 统一取色入口：跟随详情页时=亮白，用户手动改色后用自定义色
+  color: var(--island-lyric-played, var(--detail-font-bright, var(--color-font)));
 }
 
 // 收起态下沿迷你进度：本地时钟驱动
@@ -1067,7 +1088,10 @@ export default {
   padding: 0;
   border: none;
   background: transparent;
-  color: inherit;
+  // 非当前行：用 --island-lyric-unplay（跟随详情页时是亮白；否则是用户设的颜色）。
+  // 以前是 color: inherit —— 继承卡片上的 --detail-font-bright，
+  // 用户设置的颜色根本进不来（用户反馈"灵动岛歌词不跟我的设置"）。
+  color: var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font)));
   font-family: inherit;
   font-size: var(--island-font-size, 15px);
   // 行高与固定高度一致：行高等恒定，换行时容器不会整体重排（这是"生硬"的主因）
@@ -1083,19 +1107,21 @@ export default {
 }
 .lrcPrev,
 .lrcNext {
-  opacity: .40;
+  // 40% 在暗卡上会被流光底色染成"脏灰"，提到 62% 后非当前行是干净的浅色
+  opacity: .62;
   font-size: calc(var(--island-font-size, 15px) * .82);
 }
 .lrcActive {
   font-weight: 700;
   opacity: 1;
+  color: var(--island-lyric-played, var(--detail-font-bright, var(--color-font)));
   text-shadow: var(--color-lyric-shadow, var(--detail-lyric-shadow, none));
 }
-// 无逐字数据时，当前行整行取详情页强调色。
-// 详情页 .line-mode.active .font-lrc 就是 color: var(--detail-accent-bright)，
-// 这里保持一致，避免"正在播放的歌词颜色和详情页对不上"。
+// 无逐字数据时，当前行整行取「文字高亮色」。
+// 注意**不要**用封面强调色 --detail-accent-bright：它是为详情页亮背景压暗过的，
+// 放到岛这张暗卡上就是脏灰。强调色只给进度条/控件（--island-ctrl-color）。
 .lrcSolidActive {
-  color: var(--color-lyric-played, var(--detail-accent-bright, var(--color-primary)));
+  color: var(--island-lyric-played, var(--detail-font-bright, var(--color-font)));
 }
 .lrcClickable {
   cursor: pointer;
@@ -1104,14 +1130,15 @@ export default {
 }
 .lrcEmpty { opacity: .45; }
 
-// 逐字高亮：已唱用详情页强调色，未唱用详情页中性文字色（与歌词详情页同源）
+// 逐字高亮：已唱用 --island-lyric-played（亮白/用户色），未唱用 --island-lyric-unplay。
+// 与整行模式同源，避免"逐字行和整行行颜色不一致"。
 .word {
   background-image: linear-gradient(
     to right,
-    var(--color-lyric-played, var(--detail-accent-bright, var(--color-primary))) 0,
-    var(--color-lyric-played, var(--detail-accent-bright, var(--color-primary))) var(--word-progress, 0%),
-    color-mix(in srgb, var(--color-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) var(--word-progress, 0%),
-    color-mix(in srgb, var(--color-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) 100%
+    var(--island-lyric-played, var(--detail-font-bright, var(--color-font))) 0,
+    var(--island-lyric-played, var(--detail-font-bright, var(--color-font))) var(--word-progress, 0%),
+    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) var(--word-progress, 0%),
+    color-mix(in srgb, var(--island-lyric-unplay, var(--detail-font-bright, var(--color-font))) 76%, transparent) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;

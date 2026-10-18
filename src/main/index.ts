@@ -16,6 +16,11 @@ import { isLinux } from '@common/utils'
 if (!app.isPackaged) {
   app.commandLine.appendSwitch('proxy-bypass-list', '<local>;localhost;127.0.0.1')
 }
+// TEMP-DEBUG
+if (process.env.LX_DEBUG_PORT) {
+  app.commandLine.appendSwitch('remote-debugging-port', process.env.LX_DEBUG_PORT)
+  app.commandLine.appendSwitch('remote-allow-origins', '*')
+}
 
 
 
