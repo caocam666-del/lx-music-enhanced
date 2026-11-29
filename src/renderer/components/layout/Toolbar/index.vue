@@ -1,5 +1,5 @@
 <template>
-  <div :class="[$style.toolbar, { [$style.fullscreen]: isFullscreen }, appSetting['common.controlBtnPosition'] == 'left' ? $style.controlBtnLeft : $style.controlBtnRight]">
+  <div data-window-titlebar :class="[$style.toolbar, { [$style.fullscreen]: isFullscreen }, appSetting['common.controlBtnPosition'] == 'left' ? $style.controlBtnLeft : $style.controlBtnRight]" @dblclick="handleTitlebarDoubleClick">
     <SearchInput />
     <div v-if="appSetting['common.controlBtnPosition'] == 'left'" :class="$style.logo">L X</div>
     <ControlBtns v-else />
@@ -11,8 +11,10 @@ import { isFullscreen } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
 import ControlBtns from './ControlBtns.vue'
 import SearchInput from './SearchInput.vue'
-// Luminous Harmonic: 双击顶栏空白处最大化/还原 — 拖动区双击为系统原生行为
-// (resizable/maximizable 已开启), 无需自行检测; 最大化状态见 useWindowMaximize
+import { useTitlebarDoubleClick } from '@renderer/utils/compositions/useTitlebarDoubleClick'
+const { handleTitlebarDoubleClick } = useTitlebarDoubleClick()
+// Native Windows drag-region behavior is preserved; non-drag DOM blank areas
+// use the same maximize/restore action and never intercept search or buttons.
 
 </script>
 

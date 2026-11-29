@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style.footer">
+  <div data-detail-footer :class="$style.footer">
     <!-- Luminous Harmonic: 进度条横跨整个软件宽度 (Pure-music 布局) -->
     <div :class="$style.progressRow">
       <span :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
@@ -11,7 +11,8 @@
             :title="$t('diag__open_tip')"
             :aria-label="$t('diag__open_tip')"
             :aria-expanded="isShowDiagnosis ? 'true' : 'false'"
-            @click="isShowDiagnosis = !isShowDiagnosis">
+            @click="isShowDiagnosis = !isShowDiagnosis"
+>
             {{ status }}
           </button>
         </transition>
@@ -35,7 +36,8 @@
         <button
           type="button" :class="$style.playBtn"
           :aria-label="$t('player__prev')" :title="$t('player__prev')"
-          @click="playPrev()">
+          @click="playPrev()"
+>
           <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-prevMusic" /></svg>
         </button>
         <button
@@ -43,7 +45,8 @@
           :class="[$style.playBtn, $style.mainPlayBtn]"
           :aria-label="isPlay ? $t('player__pause') : $t('player__play')"
           :title="isPlay ? $t('player__pause') : $t('player__play')"
-          @click="togglePlay">
+          @click="togglePlay"
+>
           <span :class="[$style.iconMorph, { [$style.iconMorphActive]: isPlay }]">
             <svg class="icon-pause" viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-pause" /></svg>
             <svg class="icon-play" viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-play" /></svg>
@@ -52,7 +55,8 @@
         <button
           type="button" :class="$style.playBtn"
           :aria-label="$t('player__next')" :title="$t('player__next')"
-          @click="playNext()">
+          @click="playNext()"
+>
           <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-nextMusic" /></svg>
         </button>
       </div>

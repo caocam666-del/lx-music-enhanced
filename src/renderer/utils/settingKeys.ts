@@ -64,6 +64,7 @@ const play: Key[] = [
   'playDetail.isShowArtworkCenter',
   'playDetail.artworkMode',
   'playDetail.layout',
+  'playDetail.windowControls',
   'playDetail.style.align',
   'playDetail.style.fontSize',
   'playDetail.style.lrcFontMode',

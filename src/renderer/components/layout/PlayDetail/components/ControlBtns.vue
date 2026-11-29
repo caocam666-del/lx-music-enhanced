@@ -3,7 +3,7 @@
 //- part='left' / 'right' 只渲染对应半组, 供详情页底栏把功能按钮
 //- 均匀分布到播放控制两侧 (左组: 桌面歌词/频谱/视图切换/评论;
 //- 右组: 音效/倍速/音量/播放模式/收藏)
-div(:class="$style.footerLeftControlBtns")
+div(:data-detail-tools-group="part" :class="$style.footerLeftControlBtns")
   template(v-if="part === 'all' || part === 'left'")
     button(data-artwork-mode-toggle :class="$style.footerLeftControlBtn" :aria-label="nextArtworkTitle" :title="nextArtworkTitle" :aria-pressed="isSquareArtwork" @click="toggleArtworkMode")
       svg(v-if="isSquareArtwork" viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true")

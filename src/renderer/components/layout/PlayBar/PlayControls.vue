@@ -1,7 +1,7 @@
 <template>
   <!-- Luminous Harmonic: 播放控制三连 (prev / ▶ / next) — 三种播放栏模式共用,
        尺寸统一 32px 主钮 + 30px 副钮, 颜色走 --detail-accent (详情页打开时跟随封面取色) -->
-  <button type="button" :class="$style.controlBtn" :aria-label="$t('player__prev')" @click="playPrev()">
+  <button type="button" data-player-accent :class="$style.controlBtn" :aria-label="$t('player__prev')" @click="playPrev()">
     <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-prevMusic" /></svg>
   </button>
   <button
@@ -16,7 +16,7 @@
       <svg class="icon-play" viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-play" /></svg>
     </span>
   </button>
-  <button type="button" :class="$style.controlBtn" :aria-label="$t('player__next')" @click="playNext()">
+  <button type="button" data-player-accent :class="$style.controlBtn" :aria-label="$t('player__next')" @click="playNext()">
     <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-nextMusic" /></svg>
   </button>
 </template>

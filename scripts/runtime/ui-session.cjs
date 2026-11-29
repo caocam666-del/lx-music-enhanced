@@ -7,7 +7,7 @@ const list = () => new Promise((resolve, reject) => {
     res.on('end', () => { try { resolve(JSON.parse(data)) } catch (error) { reject(error) } })
   }).on('error', reject)
 })
-async function connect(urlPart = '9080') {
+async function connect(urlPart = process.env.LX_QA_URL_PART || '9080') {
   const target = (await list()).find(x => x.type === 'page' && x.url.includes(urlPart) && !x.url.includes('devtools'))
   if (!target) throw Error('No application page: ' + urlPart)
   const ws = new WebSocket(target.webSocketDebuggerUrl)

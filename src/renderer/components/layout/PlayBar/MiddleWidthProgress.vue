@@ -2,7 +2,7 @@
   <div :class="$style.player" :style="detailAccentStyle">
     <div :class="$style.leftSection">
       <div
-        :class="$style.picContent"
+        data-player-artwork :class="$style.picContent"
         :aria-label="$t('player__pic_tip')"
         @contextmenu="handleToMusicLocation"
         @click="showPlayerDetail"
@@ -24,7 +24,7 @@
           </button>
         </div>
       </div>
-      <button :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
+      <button data-player-accent :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
         <svg viewBox="0 0 512 512" aria-hidden="true">
           <use xlink:href="#icon-love" />
         </svg>
@@ -49,7 +49,7 @@
     </div>
 
     <div :class="$style.progressRow" :style="detailAccentStyle">
-      <span :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
+      <span data-player-accent data-player-time :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
       <common-progress-bar
         :class-name="$style.progress"
         :progress="progress"
@@ -57,7 +57,7 @@
         :is-active-transition="isActiveTransition"
         :wave="appSetting['common.playBarWave'] !== false"
       />
-      <span :class="$style.timeLabel">{{ maxPlayTimeStr }}</span>
+      <span data-player-accent data-player-time :class="$style.timeLabel">{{ maxPlayTimeStr }}</span>
     </div>
 
     <control-btns :class="$style.rightSection" :show-add="false" />

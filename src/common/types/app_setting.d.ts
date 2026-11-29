@@ -666,6 +666,7 @@ declare global {
       /** Allow title/artist/album lookups when a local track has no embedded art. */
       'common.playBarColorSource': 'theme' | 'cover'
       'playDetail.layout': 'standard' | 'split'
+      'playDetail.windowControls': 'always' | 'auto'
       'list.localCoverOnline': boolean
 
       /**

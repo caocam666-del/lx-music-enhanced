@@ -15,7 +15,7 @@
       <div :class="$style.topRow">
         <!-- 左段: 方形封面 + 歌名/歌手 + ❤ -->
         <div :class="$style.leftSeg">
-          <div :class="$style.picContent" :aria-label="$t('player__pic_tip')" @contextmenu="handleToMusicLocation" @click="showPlayerDetail">
+          <div data-player-artwork :class="$style.picContent" :aria-label="$t('player__pic_tip')" @contextmenu="handleToMusicLocation" @click="showPlayerDetail">
             <img v-if="musicInfo.pic" :key="musicInfo.pic" :class="$style.coverImg" :src="musicInfo.pic" decoding="async" @error="imgError">
             <div v-else :class="$style.emptyPic">L<span>X</span></div>
           </div>
@@ -42,12 +42,12 @@
         <div :class="$style.midSeg">
           <!-- Luminous Harmonic: 播放控制三连改用共享 PlayControls (原三模式各写一份) -->
           <PlayControls />
-          <div :class="$style.iconBtn" :aria-label="$t('player__fullscreen') || '全屏播放'" @click="showPlayerDetail">
+          <div data-player-accent :class="$style.iconBtn" :aria-label="$t('player__fullscreen') || '全屏播放'" @click="showPlayerDetail">
             <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
               <path d="M5 5h6v2H7v4H5V5zm0 14v-6h2v4h4v2H5zm14-6v6h-6v-2h4v-4h2zm0-8v6h-2V7h-4V5h6z" fill="currentColor" />
             </svg>
           </div>
-          <button :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
+          <button data-player-accent :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor" />
             </svg>
@@ -63,7 +63,7 @@
 
       <!-- 底部行: 进度条 (在胶囊内部) — 波浪开关: 开 = middle 同款 SVG 正弦波; 关 = canvas 波形粒子 -->
       <div :class="$style.bottomRow">
-        <span :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
+        <span data-player-accent data-player-time :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
         <common-progress-bar
           v-if="appSetting['common.playBarWave']"
           :class="$style.waveProgress"
@@ -79,7 +79,7 @@
           :handle-transition-end="handleTransitionEnd"
           :is-active-transition="isActiveTransition"
         />
-        <span :class="$style.timeLabel">{{ maxPlayTimeStr }}</span>
+        <span data-player-accent data-player-time :class="$style.timeLabel">{{ maxPlayTimeStr }}</span>
       </div>
     </div>
 

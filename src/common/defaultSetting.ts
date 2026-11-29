@@ -181,6 +181,7 @@ const defaultSetting: LX.AppSetting = {
   'list.actionButtonsVisible': false,
   'common.playBarColorSource': 'theme',
   'playDetail.layout': 'standard',
+  'playDetail.windowControls': 'always',
   'list.localCoverOnline': false,
 
   'download.enable': false,

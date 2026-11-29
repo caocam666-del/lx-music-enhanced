@@ -18,7 +18,7 @@ assert.equal(new Set(components).size, components.length, 'one settings componen
 for (const [alias, id] of Object.entries(legacy)) assert.ok(categories.some(item => item.id === id), `${alias} points to unknown category`)
 for (const locale of files) {
   for (const category of categories) assert.ok(catalogs[locale][category.titleKey], `${locale}: missing ${category.titleKey}`)
-  for (const key of ['setting__playbar_color_source', 'setting__playbar_color_theme', 'setting__playbar_color_cover', 'setting__playbar_color_tip', 'ui_detail_layout_standard', 'ui_detail_layout_split', 'setting__list_local_cover_online', 'ui_playlist_track_count']) assert.ok(catalogs[locale][key], `${locale}: missing ${key}`)
+  for (const key of ['setting__play_detail_window_controls', 'setting__play_detail_window_controls_always', 'setting__play_detail_window_controls_auto', 'setting__play_detail_window_controls_tip', 'setting__playbar_color_source', 'setting__playbar_color_theme', 'setting__playbar_color_cover', 'setting__playbar_color_tip', 'ui_detail_layout_standard', 'ui_detail_layout_split', 'setting__list_local_cover_online', 'ui_playlist_track_count']) assert.ok(catalogs[locale][key], `${locale}: missing ${key}`)
 }
 assert.ok(categories.find(item => item.id === 'appearance_window').prefixes.includes('setting__playbar_'))
 assert.ok(categories.find(item => item.id === 'playback_audio').excludePrefixes.includes('setting__playbar_'))

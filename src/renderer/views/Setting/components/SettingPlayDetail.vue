@@ -2,6 +2,11 @@
 dt#play_detail {{ $t('setting__play_detail') }}
 dd
   .gap-top
+    h3#play_detail_window_controls {{ $t('setting__play_detail_window_controls') }}
+    base-checkbox.gap-left(id="setting_play_detail_window_controls_always" name="setting_play_detail_window_controls" :model-value="appSetting['playDetail.windowControls'] || 'always'" need value="always" :label="$t('setting__play_detail_window_controls_always')" @update:model-value="updateSetting({'playDetail.windowControls': $event})")
+    base-checkbox.gap-left(id="setting_play_detail_window_controls_auto" name="setting_play_detail_window_controls" :model-value="appSetting['playDetail.windowControls']" need value="auto" :label="$t('setting__play_detail_window_controls_auto')" @update:model-value="updateSetting({'playDetail.windowControls': $event})")
+    p.p {{ $t('setting__play_detail_window_controls_tip') }}
+  .gap-top
     h3#play_detail_artwork_mode {{ $t('setting__play_detail_artwork_mode') }}
     base-checkbox.gap-left(id="setting_play_detail_artwork_square" name="setting_play_detail_artwork" :model-value="appSetting['playDetail.artworkMode']" need value="square" :label="$t('setting__play_detail_artwork_square')" @update:model-value="updateSetting({'playDetail.artworkMode': $event})")
     base-checkbox.gap-left(id="setting_play_detail_artwork_disc" name="setting_play_detail_artwork" :model-value="appSetting['playDetail.artworkMode'] || 'disc'" need value="disc" :label="$t('setting__play_detail_artwork_disc')" @update:model-value="updateSetting({'playDetail.artworkMode': $event})")

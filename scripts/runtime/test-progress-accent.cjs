@@ -21,9 +21,9 @@ const { connect } = require('./ui-session.cjs')
             const probe = document.createElement('span'); probe.style.color='var(--player-accent)'; host.appendChild(probe);
             const canonical = getComputedStyle(probe).color; probe.remove();
             const button = host.querySelector('[data-player-toggle], button[class*="togglePlayBtn"]');
-            const line = host.querySelector('[class*="waveLinePlayed"]');
-            const bar = host.querySelector('[class*="progressBar2"], [class*="MiniCapsuleProgress__fill"]');
-            const tools=[...host.querySelectorAll('[data-player-tools] button, [class*="PlayControls__controlBtn"]:not([data-player-toggle]), [class*="__likeBtn"], [class*="__timeLabel"], [class*="MiniCapsuleProgress__currentTime"], [class*="MiniCapsuleProgress__totalTime"]')].filter(el=>el.getClientRects().length).map(el=>({label:el.getAttribute('aria-label')||el.textContent.trim(),color:getComputedStyle(el).color}));
+            const line = host.querySelector('[data-progress-wave-fill]');
+            const bar = host.querySelector('[data-progress-plain-fill]');
+            const tools=[...host.querySelectorAll('[data-player-tools] button, [data-player-accent]')].filter(el=>el.getClientRects().length).map(el=>({label:el.getAttribute('aria-label')||el.textContent.trim(),color:getComputedStyle(el).color}));
             const addLabel=window.i18n.t('player__add_music_to');
             const duplicateAdd=[...host.querySelectorAll('button')].filter(el=>el.getClientRects().length&&el.getAttribute('aria-label')===addLabel).length;
             probe.style.color='var(--color-primary)';host.appendChild(probe);const theme=getComputedStyle(probe).color;probe.remove();
@@ -37,6 +37,7 @@ const { connect } = require('./ui-session.cjs')
     for (const result of results) {
       console.log(JSON.stringify(result))
       assert.notEqual(result.canonical, 'rgb(0, 0, 0)')
+      assert.ok(result.tools.length>=6, 'must measure time labels and all actual tool controls')
       if (result.colorSource==='theme') assert.equal(result.canonical,result.theme)
       for(const tool of result.tools) assert.equal(tool.color,result.canonical,result.mode+': '+tool.label+' must share accent')
       assert.equal(result.duplicateAdd,1,result.mode+': exactly one add-to-list action')

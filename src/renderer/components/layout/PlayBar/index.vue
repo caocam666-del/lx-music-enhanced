@@ -48,11 +48,7 @@ const accentStyles = computed(() => {
 // content retain their own text colors and keyboard focus styling.
 #player {
   [data-player-tools] button,
-  [class*='__likeBtn'],
-  [class*='__iconBtn'],
-  [class*='__timeLabel'],
-  [class*='MiniCapsuleProgress__currentTime'],
-  [class*='MiniCapsuleProgress__totalTime'] {
+  [data-player-accent] {
     color: var(--player-accent, var(--color-primary));
   }
 }

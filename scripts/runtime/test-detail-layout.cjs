@@ -6,25 +6,25 @@ const { connect } = require('./ui-session.cjs')
     const settings=window.lxData.appSetting;
     const previous={'playDetail.layout':settings['playDetail.layout'],'playDetail.artworkMode':settings['playDetail.artworkMode']};
     const wasOpen=!!document.querySelector('[data-player-detail]');
-    if(!wasOpen){document.querySelector('#player [class*="picContent"]').click();await wait(500);}
+    if(!wasOpen){document.querySelector('#player [data-player-artwork]').click();await wait(500);}
     const root=document.querySelector('[data-player-detail]');if(!root)throw Error('detail did not mount');
-    const lyric=root.querySelector('[class*="LyricPlayer"]');
+    const lyric=root.querySelector('[data-detail-pane]');
     const track=window.lxData.playMusicInfo?.musicInfo?.id;
     const rows=[];
     try{
       window.lxData.updateSetting({'playDetail.layout':'standard'});await wait(100);
       const artButton=root.querySelector('[data-artwork-mode-toggle]');
       const layoutButton=root.querySelector('[data-detail-layout-toggle]');
-      const grouped=!!artButton?.closest('[class*="footerLeftControlBtns"]') && artButton.parentElement===layoutButton?.parentElement;
+      const grouped=!!artButton?.closest('[data-detail-tools-group]') && artButton.parentElement===layoutButton?.parentElement;
       if(!grouped)throw Error('artwork and layout controls must be in lower-left tools group');
       layoutButton.click();await wait(250);
-      const art=root.querySelector('.artwork');const right=root.querySelector('[class*="LyricPlayer"]');const footer=root.querySelector('.detailFooter');
+      const art=root.querySelector('.artwork');const right=root.querySelector('[data-detail-pane]');const footer=root.querySelector('.detailFooter');
       const rect=el=>{const r=el?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height}:null};
       rows.push({grouped,split:root.classList.contains('splitLayout'),sameLyrics:lyric===right,trackUnchanged:track===window.lxData.playMusicInfo?.musicInfo?.id,art:rect(art),right:rect(right),footer:rect(footer),oldArea:!!root.querySelector('.artworkOptions')});
       artButton.click();await wait(150);
       rows.push({artworkApplied:art.classList.contains('artworkSquare')===(settings['playDetail.artworkMode']==='square')});
       layoutButton.click();await wait(150);
-      rows.push({standardRestored:!root.classList.contains('splitLayout'),sameLyrics:lyric===root.querySelector('[class*="LyricPlayer"]')});
+      rows.push({standardRestored:!root.classList.contains('splitLayout'),sameLyrics:lyric===root.querySelector('[data-detail-pane]')});
     }finally{window.lxData.updateSetting(previous);}
     return rows;
   })()`)

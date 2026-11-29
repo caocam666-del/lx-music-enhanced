@@ -15,7 +15,7 @@
             </svg>
           </button>
         </div>
-        <button :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+        <button data-locate-playing :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
             <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
           </svg>
@@ -38,7 +38,7 @@
                     </svg>
                   </button>
                 </div>
-                <button :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+                <button data-locate-playing :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
                   <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                     <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
                   </svg>
@@ -47,7 +47,7 @@
             </template>
             <template #default="{ item, visible }">
                               <div
-                  class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
+                  class="list-item" :data-music-id="item.id" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
                   @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
                 >
                   <div v-lazy-pic="{ item, visible }" :class="$style.cover">
@@ -109,7 +109,7 @@
                     </svg>
                   </button>
                 </div>
-                <button :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+                <button data-locate-playing :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
                   <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                     <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
                   </svg>
@@ -118,7 +118,7 @@
             </template>
             <template #default="{ item, visible }">
                               <div
-                  class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
+                  class="list-item" :data-music-id="item.id" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
                   @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
                 >
                   <div v-lazy-pic="{ item, visible }" :class="$style.cover">
@@ -270,7 +270,11 @@ export default {
     const locateEnabled = computed(() => displayList.value.some(item => item.id === playingId.value))
     const locatePlaying = () => {
       const idx = displayList.value.findIndex(item => item.id === playingId.value)
-      if (idx > -1) listRef.value?.scrollToIndex(idx, -Math.round(listItemHeight.value * 1.5), true)
+      if (idx > -1) {
+        listRef.value?.scrollToIndex(idx, -Math.round(listItemHeight.value * 1.5), true, status => {
+          if (status === true) listRef.value?.flashIndex(idx)
+        })
+      }
     }
 
     const {

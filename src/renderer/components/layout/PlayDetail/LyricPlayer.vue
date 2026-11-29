@@ -1,5 +1,5 @@
 <template>
-  <div :class="['right', $style.right]" :style="lrcFontSize">
+  <div data-detail-pane :class="['right', $style.right]" :style="lrcFontSize">
     <transition mode="out-in" enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" @after-enter="handleLyricTransitionEnter">
       <div
         v-if="hasLyric"

@@ -9,7 +9,7 @@
     <div v-if="$slots.header" ref="dom_header" data-virtual-header style="display: flow-root;"><slot name="header" /></div>
     <div v-if="$slots.sticky" ref="dom_sticky" data-virtual-sticky style="position: sticky; top: 0; z-index: 4; display: flow-root; background: transparent;"><slot name="sticky" /></div>
     <component :is="contentEl" :class="contentClass" :style="contentStyle">
-      <div v-for="item in views" :key="item.key" :class="item.cls" :style="item.style" @animationend="handleRowAnimationEnd(item, $event)">
+      <div v-for="item in views" :key="item.key" :data-virtual-index="item.index" :class="[item.cls, { 'lx-locate-flash': item.key === flashKey }]" :style="item.style" @animationend="handleRowAnimationEnd(item, $event)">
         <slot name="default" v-bind="{ item: item.item, index: item.index, visible: item.visible }" />
       </div>
     </component>
@@ -135,6 +135,8 @@ export default {
   emits: ['scroll'],
   setup(props, { emit }) {
     const views = ref([])
+    const flashKey = ref(null)
+    let flashTimer
     const dom_scrollContainer = ref(null)
     const dom_header = ref(null)
     const dom_sticky = ref(null)
@@ -267,6 +269,8 @@ export default {
             })
           } else {
             dom_scrollContainer.value.scrollTop = scrollTop
+            updateView()
+            void nextTick(() => { if (!disposed) onScrollEnd(true) })
           }
         })
       } else {
@@ -279,6 +283,22 @@ export default {
 
     const scrollToIndex = (index, offset = 0, animate = false, onScrollEnd) => {
       scrollTo(Math.max((dom_header.value?.offsetHeight ?? 0) + index * props.itemHeight + offset, 0), animate, onScrollEnd)
+    }
+
+    const flashIndex = index => {
+      const target = props.list[index]
+      if (!target || disposed) return
+      clearTimeout(flashTimer)
+      flashKey.value = null
+      void nextTick(() => {
+        if (disposed || props.list[index] !== target) return
+        // Flush removal so repeated Locate clicks replay the short cue without
+        // remounting the song/card or restarting any player state.
+        const row = dom_scrollContainer.value?.querySelector(`[data-virtual-index="${index}"]`)
+        if (row) void row.offsetWidth
+        flashKey.value = target[props.keyName]
+        flashTimer = setTimeout(() => { flashKey.value = null }, 1300)
+      })
     }
 
     const getScrollTop = () => {
@@ -352,6 +372,7 @@ export default {
     })
     onBeforeUnmount(() => {
       disposed = true
+      clearTimeout(flashTimer)
       cancelAnimationFrame(renderFrame)
       dom_scrollContainer.value.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', handleResize)
@@ -361,6 +382,8 @@ export default {
 
     return {
       views,
+      flashKey,
+      flashIndex,
       dom_scrollContainer,
       dom_header,
       dom_sticky,
@@ -398,4 +421,18 @@ export default {
     animation: none;
   }
 }
+
+// One short, theme-colored Locate cue (two pulses, never an indefinite blink).
+.lx-locate-flash > .list-item {
+  animation: lx-locate-cue 520ms ease-in-out 2;
+}
+@keyframes lx-locate-cue {
+  0%, 100% { background-color: transparent; box-shadow: inset 0 0 0 1px transparent; }
+  35%, 65% { background-color: color-mix(in srgb, var(--color-primary) 26%, transparent); box-shadow: inset 0 0 0 2px var(--color-primary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-locate-flash > .list-item { animation: none; background-color: color-mix(in srgb, var(--color-primary) 20%, transparent); box-shadow: inset 0 0 0 2px var(--color-primary); }
+}
+.disableAnimation .lx-locate-flash > .list-item { animation: none; background-color: color-mix(in srgb, var(--color-primary) 20%, transparent); box-shadow: inset 0 0 0 2px var(--color-primary); }
+
 </style>

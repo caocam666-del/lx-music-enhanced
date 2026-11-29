@@ -1,13 +1,13 @@
 <template>
   <div :class="$style.progressWrap">
     <div :class="[$style.progress, className, { [$style.wave]: wave }]">
-      <div :class="[$style.progressBar, $style.progressBar2, {[$style.barTransition]: isActiveTransition}]" :style="{ transform: `scaleX(${progress || 0})` }" @transitionend="handleTransitionEnd" />
+      <div data-progress-plain-fill :class="[$style.progressBar, $style.progressBar2, {[$style.barTransition]: isActiveTransition}]" :style="{ transform: `scaleX(${progress || 0})` }" @transitionend="handleTransitionEnd" />
       <div v-show="dragging" :class="[$style.progressBar, $style.progressBar3]" :style="{ transform: `scaleX(${dragProgress || 0})` }" />
       <svg v-if="wave" :class="$style.waveSvg" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
         <!-- 未播放段：直线 -->
         <line :class="$style.waveTrack" :x1="trackStartX" :y1="11" :x2="100" :y2="11" />
         <!-- 已播放段：相位驱动正弦波，画到进度点为止（Pure-music 原版做法，无 clip 无平移，不左移不溢出） -->
-        <path ref="dom_wave_played" :class="[$style.waveLine, $style.waveLinePlayed]" :d="wavePath" />
+        <path ref="dom_wave_played" data-progress-wave-fill :class="[$style.waveLine, $style.waveLinePlayed]" :d="wavePath" />
         <path v-show="dragging" ref="dom_wave_drag" :class="[$style.waveLine, $style.waveLineDrag]" :d="wavePath" />
       </svg>
       <!-- 进度圆点：固定中线（Pure-music 的 thumb 也在 centerY） -->

@@ -219,8 +219,8 @@ export const toggleHide = () => {
 export const toggleMaximize = () => {
   if (!browserWindow) return
   // 透明无边框窗口上 isMaximized() 可能恒为 false, 改用窗口尺寸 vs 工作区尺寸判断
-  const { workAreaSize } = screen.getPrimaryDisplay()
   const bounds = browserWindow.getBounds()
+  const { workAreaSize } = screen.getDisplayMatching(bounds)
   const maximized = bounds.width >= workAreaSize.width - 2 && bounds.height >= workAreaSize.height - 2
   maximized ? browserWindow.unmaximize() : browserWindow.maximize()
 }

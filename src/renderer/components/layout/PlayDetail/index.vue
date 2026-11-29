@@ -110,7 +110,7 @@ export default {
         '--detail-background-mode': appSetting['playDetail.backgroundMode'],
         '--detail-accent-color': accent.accentBright,
         '--detail-accent-bright': accent.accentBright,
-        '--detail-on-accent': accent.onAccent || 'var(--color-on-primary, var(--color-primary-font))',
+        '--detail-on-accent': accent.onAccent ?? 'var(--color-on-primary, var(--color-primary-font))',
         '--detail-cover-image': appSetting['playDetail.backgroundMode'] == 'theme' || !musicInfo.pic ? 'none' : `url("${musicInfo.pic}")`,
         '--detail-theme-image': appSetting['playDetail.backgroundMode'] == 'theme' ? 'none' : 'var(--background-image)',
       }
@@ -201,22 +201,33 @@ export default {
     const artworkSize = ref(320)
     const updateArtworkSize = () => {
       if (artworkRef.value) {
-        const w = artworkRef.value.getBoundingClientRect().width
+        // clientWidth ignores the FLIP transform, unlike getBoundingClientRect.
+        const w = artworkRef.value.clientWidth ?? artworkRef.value.getBoundingClientRect().width
         if (w > 0) artworkSize.value = Math.round(w)
       }
     }
     let artworkResizeObserver = null
+    // The detail root starts behind v-if, so mounted commonly has no artwork.
+    // Rebind whenever that real element appears, disappears or is replaced.
+    watch(artworkRef, element => {
+      artworkResizeObserver?.disconnect()
+      artworkResizeObserver = null
+      if (!element) return
+      if (typeof ResizeObserver !== 'undefined') {
+        artworkResizeObserver = new ResizeObserver(updateArtworkSize)
+        artworkResizeObserver.observe(element)
+      }
+      void nextTick(updateArtworkSize)
+    }, { flush: 'post', immediate: true })
+    watch(() => appSetting['playDetail.layout'], () => { void nextTick(updateArtworkSize) }, { flush: 'post' })
     onMounted(() => {
       updateArtworkSize()
       window.addEventListener('resize', updateArtworkSize)
-      if (artworkRef.value && typeof ResizeObserver !== 'undefined') {
-        artworkResizeObserver = new ResizeObserver(updateArtworkSize)
-        artworkResizeObserver.observe(artworkRef.value)
-      }
     })
     onBeforeUnmount(() => {
       window.removeEventListener('resize', updateArtworkSize)
       artworkResizeObserver?.disconnect()
+      artworkResizeObserver = null
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio
     // Luminous Harmonic: 外扩从 40px 提到 72px — 频谱条长从 18px 增到 ~34px, 环形频谱肉眼可见
@@ -279,7 +290,7 @@ export default {
     }
 
     const handleDetailBeforeEnter = () => {
-      const source = document.querySelector('#player [class*="picContent"] img')
+      const source = document.querySelector('#player [data-player-artwork] img')
       const sourceRect = source?.getBoundingClientRect()
       const sourceRadius = source ? getComputedStyle(source).borderRadius : '10px'
       requestAnimationFrame(() => {
@@ -412,6 +423,8 @@ export default {
   contain: strict;
   isolation: isolate;
   box-sizing: border-box;
+  // Window controls are absolutely positioned in both flex and split layouts.
+  padding-top: 52px;
   // Luminous Harmonic: 容器背景半透明 → 让底层 .bg 中性基底透出
   background-color: color-mix(in srgb, var(--color-content-background) 78%, transparent);
 
@@ -657,7 +670,7 @@ export default {
   display: grid;
   grid-template-columns: minmax(300px, 44%) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
-  padding: 36px 24px 8px;
+  padding: 52px 24px 8px;
   column-gap: 24px;
   .main { display: contents; }
   .main > .left { grid-column: 1; grid-row: 1; padding: 12px 18px; }
@@ -670,7 +683,7 @@ export default {
   .container.splitLayout { grid-template-columns: minmax(220px, 43%) minmax(0, 1fr); column-gap: 12px; padding-inline: 12px; }
 }
 @media (max-width: 590px) {
-  .container.splitLayout { display: flex; padding: 0; }
+  .container.splitLayout { display: flex; padding: 52px 0 0; }
   .container.splitLayout .main { display: flex; margin: 0 12px; gap: 12px; }
   .container.splitLayout .main > .left { flex: 0 0 40%; padding: 8px; }
 }

@@ -18,7 +18,7 @@
           </svg>
         </button>
       </div>
-      <button :class="$style.locateBtn" type="button" :disabled="!playerInfo.isPlayList" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+      <button data-locate-playing :class="$style.locateBtn" type="button" :disabled="!playerInfo.isPlayList" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
           <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
         </svg>
@@ -29,7 +29,7 @@
       <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" :overscan="2" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
         <template #default="{ item, visible }">
           <div
-            class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
+            class="list-item" :data-music-id="item.id" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
             @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
           >
             <div v-lazy-pic="{ item, visible }" :class="$style.cover">
@@ -71,7 +71,7 @@
       <base-virtualized-list v-else ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
         <template #default="{ item, visible }">
           <div
-            class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
+            class="list-item" :data-music-id="item.id" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
             @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
           >
             <div v-lazy-pic="{ item, visible }" :class="$style.cover">
@@ -256,7 +256,9 @@ export default {
       if (!playerInfo.value.isPlayList) return
       const displayIdx = displayList.value.indexOf(list.value[playerInfo.value.playIndex])
       if (displayIdx < 0) return
-      listRef.value?.scrollToIndex(displayIdx, -Math.round(listItemHeight.value * 1.5), true)
+      listRef.value?.scrollToIndex(displayIdx, -Math.round(listItemHeight.value * 1.5), true, status => {
+        if (status === true) listRef.value?.flashIndex(displayIdx)
+      })
     }
 
 

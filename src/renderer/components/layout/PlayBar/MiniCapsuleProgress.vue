@@ -8,7 +8,7 @@
       :visualizer-height="50"
       :class="[$style.visualizer, { [$style.visualizerPaused]: !isPlaying }]"
     />
-    <span :class="$style.currentTime">{{ displayTime }}</span>
+    <span data-player-accent data-player-time :class="$style.currentTime">{{ displayTime }}</span>
     <!-- Luminous Harmonic: 波浪开关 — 开 = middle 同款 SVG 正弦波 (同长度贴底); 关 = 原胶囊条 -->
     <common-progress-bar
       v-if="playBarWave"
@@ -18,7 +18,7 @@
     />
     <div v-else :class="$style.rail">
       <div :class="$style.track" />
-      <div :class="$style.fill" />
+      <div data-progress-plain-fill :class="$style.fill" />
       <div :class="$style.starTrail">
         <!-- Luminous Harmonic: 星星粒子改用内联 SVG 四角星 (原为文本 * . 字符, 与全 SVG 图标体系材质不符) -->
         <span
@@ -50,7 +50,7 @@
         @blur="finishDrag"
       >
     </div>
-    <span :class="$style.totalTime">{{ maxTimeLabel }}</span>
+    <span data-player-accent data-player-time :class="$style.totalTime">{{ maxTimeLabel }}</span>
     <span :class="$style.srOnly">{{ displayTime }} / {{ maxTimeLabel }}</span>
   </div>
 </template>

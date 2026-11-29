@@ -1,5 +1,5 @@
 <template>
-  <canvas ref="canvas" :class="$style.canvas" aria-hidden="true" />
+  <canvas ref="canvas" data-detail-flow-canvas :class="$style.canvas" aria-hidden="true" />
 </template>
 
 <script setup>
