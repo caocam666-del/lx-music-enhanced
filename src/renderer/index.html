@@ -34,6 +34,7 @@
     window.setTheme = colors => {
       window.dom_style.innerText = `:root {${(Object.entries(colors)).map(([key, value]) => `${key}:${value};`).join('')}}`
       if (!window.dom_style.isConnected) document.head.appendChild(window.dom_style)
+      window.dispatchEvent(new Event('lx-theme-applied'))
     }
     const applyThemeColor = (theme) => {
       theme = JSON.parse(decodeURIComponent(theme))

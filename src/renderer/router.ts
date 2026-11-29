@@ -7,6 +7,12 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     {
+      path: '/home',
+      name: 'Home',
+      component: require('./views/Home/index.vue').default,
+      meta: { name: 'Home' },
+    },
+    {
       path: '/search',
       name: 'Search',
       component: require('./views/Search/index.vue').default,

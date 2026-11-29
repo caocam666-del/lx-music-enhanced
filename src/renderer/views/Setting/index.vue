@@ -15,7 +15,7 @@
         >
         <button v-if="settingQuery" type="button" :aria-label="$t('setting__search_clear')" @click="settingQuery = ''">×</button>
       </div>
-      <ul :class="$style.tocList" role="toolbar">
+      <ul :class="$style.tocList" role="tablist" aria-orientation="vertical">
         <li v-for="h2 in filteredTocList" :key="h2.id" :class="$style.tocListItem" role="presentation">
           <h2
             :class="[$style.tocH2, {[$style.active]: activeCategoryId == h2.id }]"
@@ -47,7 +47,7 @@
     </div>
     <div ref="dom_content_ref" class="scroll" :class="$style.setting">
       <dl :key="activeCategoryId" :class="$style.categoryAnim">
-        <component v-for="name in avtiveComponents" :key="name" :is="name" />
+        <component :is="name" v-for="name in avtiveComponents" :key="name" />
         <!-- <SettingBasic />
         <SettingPlay />
         <SettingPlayDetail />

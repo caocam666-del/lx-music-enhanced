@@ -43,8 +43,8 @@ export const contrastRatio = (rgbA, rgbB) => {
 }
 
 const rgbToHsl = (r, g, b) => {
-  const rn = r / 255, gn = g / 255, bn = b / 255
-  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn)
+  const rn = r / 255; const gn = g / 255; const bn = b / 255
+  const max = Math.max(rn, gn, bn); const min = Math.min(rn, gn, bn)
   const l = (max + min) / 2
   if (max === min) return [0, 0, l]
   const d = max - min

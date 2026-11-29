@@ -49,7 +49,7 @@ const currentSource = ref('')
 const rightClickItemIndex = ref(-1)
 
 const handleToggleList = (id) => {
-  router.replace({
+  void router.replace({
     path: route.path,
     query: {
       source: currentSource.value || props.source,

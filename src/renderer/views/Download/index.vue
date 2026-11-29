@@ -1,5 +1,6 @@
 <template>
   <div :class="$style.download">
+    <header class="ui-page-heading"><h1>{{ $t('download') }}</h1></header>
     <div :class="$style.header">
       <base-tab v-model="activeTab" :class="$style.tab" :list="tabs" />
     </div>
@@ -31,7 +32,7 @@
                 <span class="select name" :aria-label="getName(item)">{{ getName(item) }}</span>
                 <span :class="$style.qualityTag">{{ getTypeName(item.metadata.quality) }}</span>
               </div>
-              <div :class="$style.progressLine">
+              <div v-if="appSetting['common.uiDensity'] !== 'compact' || item.status !== downloadStatus.ERROR" :class="$style.progressLine">
                 <div :class="$style.progressTrack">
                   <div
                     :class="[$style.progressFill, { [$style.progressDone]: item.status == downloadStatus.COMPLETED }]"
@@ -40,7 +41,7 @@
                 </div>
                 <span :class="$style.statusText">{{ item.progress }}%<span v-if="item.status == downloadStatus.RUN && item.speed"> - {{ item.speed }}/s</span></span>
               </div>
-              <div :class="$style.statusLine">{{ item.statusText }}</div>
+              <div v-if="appSetting['common.uiDensity'] !== 'compact' || item.status === downloadStatus.ERROR" :class="$style.statusLine" :title="item.statusText">{{ item.statusText }}</div>
             </div>
             <div :class="$style.buttons">
               <material-list-buttons
@@ -208,6 +209,7 @@ export default {
       return quality == 'flac24bit' ? 'FLAC Hires' : quality?.toUpperCase()
     }
     return {
+      appSetting,
       listRef,
       list,
       downloadStatus,
@@ -248,8 +250,8 @@ export default {
 .cover {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: calc(var(--ui-row-height, 56px) - 12px);
+  height: calc(var(--ui-row-height, 56px) - 12px);
   border-radius: 8px;
   overflow: hidden;
   background: color-mix(in srgb, var(--color-font) 8%, transparent);
@@ -340,7 +342,7 @@ export default {
   overflow: hidden;
   height: 100%;
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
   flex-flow: column nowrap;

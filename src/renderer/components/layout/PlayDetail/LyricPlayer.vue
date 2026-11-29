@@ -103,81 +103,25 @@ export default {
       handleLyricTransitionEnter,
     } = useLyric({ isPlay, lyric, playProgress, isShowLyricProgressSetting })
 
-    // Luminous Harmonic: 对齐 Pure-music 歌词渲染 (lyrics_line_painter) —
-    // 只有当前行取色; 已播放行 = 纯白 1.0 (playedColor = neutralBase α1.0),
-    // 未播放行 = 纯白低透明度 (unplayedColor α0.40). 「歌词模糊化」开启时
-    // 已播放/未播放行都随距当前行的距离模糊 (blurSigma 0.5/行, 上限 1.5px);
-    // 关闭时全部行完全清晰
-    const applyLyricDepth = (line) => {
+    // Keep layout metrics identical for all rows. Depth uses compositor effects,
+    // and the active row never inherits a delayed blur from an earlier row.
+    const applyLyricDepth = () => {
       const container = dom_lyric.value
       if (!container) return
-      const allowBlur = isLyricBlur.value
-      const els = container.querySelectorAll('.line-content')
-      els.forEach((el, i) => {
-        const dist = i - line // 有符号: <0 已播放, =0 当前行, >0 未播放
-        const abs = Math.abs(dist)
-        const opacity = abs === 0 ? 1 : (dist < 0 ? 1 : (allowBlur ? 0.55 : 0.85))
-        const scale = abs === 0 ? (isZoomActiveLrc.value ? 1.16 : 1) : 0.90
-        const blur = (allowBlur && abs > 0) ? Math.min(1.5, abs * 0.5) : 0
-        if (dist === 0) el.style.transitionDelay = '0ms'
-        el.style.opacity = opacity
-        el.style.transform = `scale(${scale})`
-        el.style.filter = blur > 0.1 ? `blur(${blur}px)` : 'none'
+      const browsing = isStopScroll.value
+      container.querySelectorAll('.line-content').forEach((el, i) => {
+        const distance = Math.abs(i - lyric.line)
+        const active = distance === 0
+        el.style.opacity = String(active || browsing ? 1 : Math.max(0.38, 0.72 - distance * 0.075))
+        el.style.transform = active && isZoomActiveLrc.value ? 'scale(1.035)' : 'scale(1)'
+        el.style.transformOrigin = appSetting['playDetail.style.align'] || 'center'
+        el.style.filter = !browsing && isLyricBlur.value && distance > 1
+          ? 'blur(' + Math.min(1.2, (distance - 1) * 0.3) + 'px)' : 'none'
+        el.style.transitionDelay = '0ms'
       })
     }
-    // Luminous Harmonic: 换行错峰 (Pure-music LyricStaggerMotion) —
-    // 跳行 ≤10 行时按行距给非当前行设置 transition-delay(45ms/行, 封顶 240ms)，
-    // 行切换的 opacity/scale/filter 变化依次展开形成涟漪；700ms 后复位，拖动歌词/动画关闭/减动效时不启用
-    let staggerTimer = null
-    const clearStagger = () => {
-      if (staggerTimer) {
-        clearTimeout(staggerTimer)
-        staggerTimer = null
-      }
-      dom_lyric.value?.querySelectorAll('.line-content').forEach(el => {
-        el.style.transitionDelay = ''
-      })
-    }
-    const applyStagger = (line, oldLine) => {
-      const container = dom_lyric.value
-      if (!container) return
-      if (document.documentElement.classList.contains('disableAnimation')) return
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-      const delta = oldLine == null ? 0 : Math.abs(line - oldLine)
-      if (!delta || delta > 10) return
-      const els = container.querySelectorAll('.line-content')
-      els.forEach((el, i) => {
-        const dist = Math.abs(i - line)
-        // Luminous Harmonic: 只延迟非当前行; 当前行显式清零 (修复: 该行上一轮的错峰延迟
-        // 若残留, 成为当前行后 blur→none 的过渡会被延迟拖慢, 呈现"活动行模糊")
-        if (dist) el.style.transitionDelay = `${Math.min(160, dist * 40)}ms`
-        else el.style.transitionDelay = '0ms'
-      })
-      if (staggerTimer) clearTimeout(staggerTimer)
-      staggerTimer = setTimeout(() => {
-        staggerTimer = null
-        clearStagger()
-      }, 700)
-    }
-    // 行挂载/当前行变化时应用距离衰减
-    watch(() => lyric.lines, () => {
-      // Luminous Harmonic: 歌词行重建时清掉错峰定时器 (新元素不应继承残留延迟)
-      if (staggerTimer) {
-        clearTimeout(staggerTimer)
-        staggerTimer = null
-      }
-      void nextTick(() => {
-        applyLyricDepth(lyric.line)
-      })
-    }, { immediate: true })
-    watch(() => lyric.line, (line, oldLine) => {
-      applyLyricDepth(line)
-      applyStagger(line, oldLine)
-    })
-    // Luminous Harmonic: 切换「歌词模糊化」设置时立即重算行的透明度/模糊
-    watch(isLyricBlur, () => {
-      applyLyricDepth(lyric.line)
-    })
+    watch([() => lyric.lines, () => lyric.line, isLyricBlur, isZoomActiveLrc, isStopScroll,
+      () => appSetting['playDetail.style.align']], () => { void nextTick(applyLyricDepth) }, { immediate: true, flush: 'post' })
     const dom_lrc_select_content = useSelectAllLrc()
 
     watch([isFullscreen, isShowPlayComment], () => {
@@ -250,7 +194,7 @@ export default {
       const next = Math.min(300, Math.max(80, current + (e.deltaY < 0 ? 5 : -5)))
       if (next != current) {
         appSetting['playDetail.style.fontSize'] = next
-        void updateSetting({ 'playDetail.style.fontSize': next })
+        updateSetting({ 'playDetail.style.fontSize': next })
       }
     }
 
@@ -265,10 +209,6 @@ export default {
       window.removeEventListener('wheel', handleCtrlWheelZoom, { capture: true })
       window.app_event.off('musicToggled', updateMusicInfo)
       window.app_event.off('lyricUpdated', updateMusicInfo)
-      if (staggerTimer) {
-        clearTimeout(staggerTimer)
-        staggerTimer = null
-      }
     })
 
     return {
@@ -326,7 +266,7 @@ export default {
   flex-flow: column nowrap;
   align-items: center;
   justify-content: center;
-  padding: 24px 4vw 22px 0;
+  padding: 16px 2vw 16px 0;
   position: relative;
   transition: flex-basis @transition-normal;
   min-width: 0;
@@ -339,17 +279,21 @@ export default {
   font-size: var(--playDetail-lrc-font-size, 16px);
   // Luminous Harmonic: 长句歌词换行兜底 — 引擎的行元素是 inline-block,
   // 大字号下可能超出容器被裁切; 强制限制在容器内并允许任意断行
-  [class*='line'] {
+  :global(.line-content), :global(.line), :global(.extended) {
     max-width: 100% !important;
     white-space: normal !important;
   }
-  .line-content {
+  :global(.line-content) {
     overflow-wrap: anywhere;
   }
   // Luminous Harmonic: 歌词模糊化 — 打开时上下渐隐 + 行柔影；关闭时（.lyricSharp）完全清晰
   -webkit-mask-image: linear-gradient(transparent 0%, #fff 14%, #fff 78%, transparent 100%);
   mask-image: linear-gradient(transparent 0%, #fff 14%, #fff 78%, transparent 100%);
   cursor: grab;
+  overflow-anchor: none;
+  touch-action: none;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   &.lyricSharp {
     -webkit-mask-image: none;
     mask-image: none;
@@ -370,30 +314,36 @@ export default {
     }
     .line-content {
       position: relative;
-      line-height: 1.3;
-      padding: calc(var(--playDetail-lrc-font-size, 16px) * .52) 10px;
+      line-height: 1.48;
+      font-weight: 600;
+      letter-spacing: -.015em;
+      padding: calc(var(--playDetail-lrc-font-size, 16px) * .48) 16px;
       overflow-wrap: break-word;
       // Luminous Harmonic: Pure-music 规则 — 非当前行 = 纯白低透明度, 无阴影无光晕
       // (颜色的"干净"来自: 只给当前行上色, 其余行统一低透明度白 + 可选的距离模糊)
       color: var(--detail-font-bright, var(--color-font));
       opacity: .55;
-      transform: scale(.90);
+      transform: scale(1);
       transform-origin: center;
       // Luminous Harmonic: 距离衰减（opacity/scale/filter 平滑过渡）
-      transition: opacity @transition-normal, transform @transition-normal, color @transition-normal, padding @transition-normal, filter @transition-normal;
+      transition: opacity .32s ease, transform .44s cubic-bezier(.2,.8,.2,1), filter .32s ease;
       text-shadow: none;
-      will-change: transform, opacity;
+
 
       &:hover { opacity: .8; }
 
       .extended {
-        font-size: 0.8em;
-        margin-top: 5px;
+        font-size: 0.58em;
+        line-height: 1.55;
+        font-weight: 400;
+        letter-spacing: 0;
+        margin-top: 8px;
+        opacity: .78;
       }
       &.line-mode {
         .font-lrc {
           transition: @transition-fast;
-          transition-property: font-size, color;
+          transition-property: color;
         }
       }
       &.line-mode.active, &.font-mode.active {
@@ -420,18 +370,17 @@ export default {
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
-        transition-property: font-size, color;
+        transition-property: color;
       }
 
       &.font-mode > .line > .font-lrc {
         > span {
-          transition: @transition-normal;
-          transition-property: font-size;
+          transition: none;
           font-size: 1em;
           background-repeat: no-repeat;
           // Luminous Harmonic: 非当前行的 span 一律纯白填充 — 引擎会给已唱 span 留下
           // played 渐变状态, 若不覆盖, 已播放行会整行取色 (Pure-music 取色仅限当前行)
-          background-color: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 76%, transparent);
+          background-color: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 48%, transparent);
           -webkit-text-fill-color: transparent;
           -webkit-background-clip: text;
           background-size: 0 100%;
@@ -498,18 +447,7 @@ export default {
 }
 
 .lrcActiveZoom {
-  :global {
-    .line-content {
-      &.active {
-        .extended {
-          font-size: .94em;
-        }
-        .line {
-          font-size: 1.1em;
-        }
-      }
-    }
-  }
+  overflow-anchor: none;
 }
 
 .skip {
@@ -560,7 +498,7 @@ export default {
 .followBtn {
   // Luminous Harmonic: 顶部 14px 让位给右栏视图切换按钮（viewToggleBtn），下移到其下方
   position: absolute;
-  top: 52px;
+  top: 16px;
   right: 12px;
   z-index: 3;
   width: 28px;
@@ -569,7 +507,7 @@ export default {
   border: 1px solid color-mix(in srgb, var(--color-primary) 42%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--glass-card, transparent) 88%, transparent);
-  color: var(--color-primary);
+  color: var(--detail-font-bright, var(--color-primary));
   box-shadow: 0 4px 14px rgb(0 0 0 / .14);
   opacity: .88;
   transition: opacity @transition-fast, transform @transition-fast, background-color @transition-fast;
@@ -613,4 +551,12 @@ export default {
   height: 70%;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .lyric :global(.line-content) { transition: none; }
+  .lyric :global(.font-lrc > span) { transform: none !important; filter: none !important; }
+}
+:global(.disableAnimation) .lyric {
+  :global(.line-content) { transition: none; }
+  :global(.font-lrc > span) { transform: none !important; filter: none !important; }
+}
 </style>

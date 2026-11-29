@@ -1,5 +1,6 @@
 <template>
   <div :class="$style.container">
+    <header class="ui-page-heading"><h1>{{ $t('song_list') }}</h1></header>
     <div :class="$style.header">
       <div :class="$style.left">
         <tag-list :source="source" :tag-id="tagId" :sort-id="sortId" />
@@ -123,7 +124,7 @@ export default {
 .container {
   height: 100%;
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
   flex-flow: column nowrap;
@@ -133,10 +134,12 @@ export default {
   flex: none;
   width: 100%;
   display: flex;
-  flex-flow: row nowrap;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 8px;
   // padding-right: 5px;
   // box-sizing: border-box;
-  padding-bottom: 5px;
+  padding-bottom: 16px;
 }
 .left {
   flex: auto;

@@ -31,7 +31,7 @@ export const formatAccentTriple = (rgb) => `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`
  * @param {Map<string, object>} [opts.cache]
  * @returns {Promise<{accent: string, palette: string[]} | null>}
  */
-export const resolveCoverColors = async ({ url, loadImage, extractPalette, cache = new Map() }) => {
+export const resolveCoverColors = async({ url, loadImage, extractPalette, cache = new Map() }) => {
   if (!url) return null
   if (cache.has(url)) return cache.get(url)
   let result = null

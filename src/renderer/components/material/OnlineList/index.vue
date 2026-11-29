@@ -405,8 +405,8 @@ export default {
 .cover {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: calc(var(--ui-row-height, 56px) - 12px);
+  height: calc(var(--ui-row-height, 56px) - 12px);
   border-radius: 8px;
   overflow: hidden;
   background: color-mix(in srgb, var(--color-font) 8%, transparent);

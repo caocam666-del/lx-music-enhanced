@@ -1,5 +1,6 @@
 <template>
-  <div :class="$style.container">
+  <div :class="$style.container" :aria-busy="isSearching">
+    <header class="ui-page-heading"><h1>{{ $t('search') }}</h1><p v-if="searchText">{{ searchText }}</p></header>
     <div :class="$style.header">
       <base-tab v-model="source" :list="sources" @change="handleSourceChange" />
       <base-tab v-model="searchType" :list="searchTypes" @change="handleTypeChange" />
@@ -25,7 +26,9 @@ import { sources as _sources } from '@renderer/store/search/music'
 import MusicList from './MusicList/index.vue'
 import SongListList from './SongListList/index.vue'
 import BlankView from './components/BlankView.vue'
-import { computed, ref, watch } from '@common/utils/vueTools'
+import { computed, ref } from '@common/utils/vueTools'
+import { loading as musicLoading } from '@renderer/store/search/music/action'
+import { loading as songListLoading } from '@renderer/store/search/songlist/action'
 import { sourceNames } from '@renderer/store'
 
 const source = ref('kw')
@@ -108,18 +111,7 @@ export default {
       })
     }
 
-    // Luminous Harmonic: 搜索加载骨架屏 — 搜索文本变化时显示 shimmer, 3s 后自动消失
-    const isSearching = ref(false)
-    let searchTimer = 0
-    watch(searchText, (val) => {
-      if (val) {
-        isSearching.value = true
-        clearTimeout(searchTimer)
-        searchTimer = window.setTimeout(() => { isSearching.value = false }, 3000)
-      } else {
-        isSearching.value = false
-      }
-    })
+    const isSearching = computed(() => Boolean((searchType.value === 'songlist' ? songListLoading : musicLoading)[source.value]))
 
 
     return {
@@ -142,7 +134,7 @@ export default {
 <style lang="less" module>
 .container {
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
   flex-flow: column nowrap;
@@ -151,7 +143,9 @@ export default {
 .header {
   flex: none;
   display: flex;
-  flex-flow: row nowrap;
+  flex-flow: row wrap;
+  gap: 10px;
+  padding-bottom: 16px;
   justify-content: space-between;
 }
 

@@ -20,7 +20,7 @@ import useList from './useList'
 import { useRoute } from '@common/utils/vueRouter'
 
 
-const props = defineProps<{
+defineProps<{
   source: LX.OnlineSource
   boardId?: string
 }>()

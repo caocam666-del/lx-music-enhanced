@@ -38,13 +38,12 @@
 
 <script setup>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { onMounted, onBeforeUnmount } from '@common/utils/vueTools'
+import { onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { useRouter } from '@common/utils/vueRouter'
 import useApp from '@renderer/core/useApp'
 import { appSetting } from '@renderer/store/setting'
 import { applyWallpaper, restoreWallpaperEngine } from '@renderer/utils/wallpaper'
 import { applyVisualPreferences } from '@renderer/utils/visualPreferences'
-import { isShowPlayerDetail } from '@renderer/store/player/state'
 import { restartApp } from '@renderer/utils/ipc'
 // Luminous Harmonic: 启动时恢复上次的 Wallpaper Engine 壁纸
 onMounted(() => {
@@ -56,6 +55,9 @@ useApp()
 // Luminous Harmonic: 首屏渲染前恢复全部视觉偏好 (圆角/卡片透明度/背景透明度/背景强度/模糊) —
 // 与外观与主题页的 applyUI 共用同一实现, 修复"启动半透明、必须进外观与主题页才恢复"
 applyVisualPreferences()
+watch(() => appSetting['common.uiDensity'], (density) => {
+  document.documentElement.dataset.uiDensity = density || 'comfortable'
+}, { immediate: true })
 
 const router = useRouter()
 
@@ -110,6 +112,7 @@ onBeforeUnmount(() => {
 @import './assets/styles/index.less';
 @import './assets/styles/layout.less';
 @import './assets/styles/glass.less';
+@import './assets/styles/ui-system.less';
 
 html {
   height: 100vh;
@@ -210,8 +213,12 @@ html.lx-maximized.transparent {
     width: 72px;
   }
 }
+@media (max-width: 900px) {
+  #left { width: 72px; }
+}
 #right {
   flex: auto;
+  min-width: 0;
   display: flex;
   flex-flow: column nowrap;
   min-height: 0;

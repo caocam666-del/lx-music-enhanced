@@ -8,20 +8,7 @@ transition(
   @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
   .container(v-if="isShowPlayerDetail" :class="{ fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
-    //- Luminous Harmonic: 流光层 — 1:1 移植 Pure-music FlowingLightBackground 算法:
-    //- 蒙版固定在视口 (主层 50%,40% / 副层 84%,68% / 光层 16%,72% 三个大圆斑),
-    //- 封面纹理在斑内缓慢旋转 (54s/40s/30s, 副层/光层反向), 色斑只贡献"颜色场",
-    //- 完全看不出原图结构 (旧版把封面放大模糊, 结构可见 → 显脏)
-    .bgFlow(v-if="musicInfo.pic")
-      span.flowMask.flowPrimary
-        i.flowTex
-      span.flowMask.flowSecondary
-        i.flowTex
-      span.flowMask.flowLight
-        i.flowTex
-    //- Luminous Harmonic: 亮度自适应蒙层（Pure-music 思路）— 封面亮 → 蒙层加深,
-    //- 把背景亮度钳制在暗区, 保证任何封面色下文字/UI 都清晰
-    .bgScrim
+    DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="appSetting['playDetail.flowMode']")
     //- Luminous Harmonic: 兜底"X 关闭"按钮, 永远可见 (不依赖 visibled), z-index 高于容器
     ControlBtnsLeftHeader(v-if="appSetting['common.controlBtnPosition'] == 'left'")
     ControlBtnsRightHeader(v-else)
@@ -30,7 +17,7 @@ transition(
       .left
         // 封面（圆形保留 + 转动 + 换歌过渡）
         .artworkStage
-          .artwork(ref="artworkRef" :key="musicInfo.pic || 'no-pic'" class="coverTransition")
+          .artwork(ref="artworkRef" :class="{ artworkSquare: isSquareArtwork }" class="coverTransition")
             img.img(
               v-if="musicInfo.pic"
               :src="musicInfo.pic"
@@ -38,14 +25,17 @@ transition(
               @load="handleCoverLoad"
             )
             .emptyArtwork(v-else) LX
-            span.artworkCenter(v-if="appSetting['playDetail.isShowArtworkCenter']")
+            span.artworkCenter(v-if="!isSquareArtwork && appSetting['playDetail.isShowArtworkCenter']")
           // Luminous Harmonic: 环形频谱 — SVG 重写, 用 inline style 设 size 跟随 .artwork 实际尺寸, 频谱位置精确
-          common-audio-visualizer(v-if="appSetting['player.audioVisualization'] && visibled" :style="{ width: soundFieldSize + 'px', height: soundFieldSize + 'px' }" :size="soundFieldSize" :inner-radius-ratio="artworkCoverRatio" class="soundField")
+          common-audio-visualizer(v-if="!isSquareArtwork && appSetting['player.audioVisualization'] && visibled" :style="{ width: soundFieldSize + 'px', height: soundFieldSize + 'px' }" :size="soundFieldSize" :inner-radius-ratio="artworkCoverRatio" class="soundField")
         // 封面正下方：歌名 + 歌手 + 专辑（Pure-music 信息层级; 歌手/专辑可点击跳搜索）
         .meta
           h2.songName {{ musicInfo.name }}
           .singer.linklike(v-if="musicInfo.singer" :title="$t('player__detail_search_singer')" @click.stop="searchKeyword(musicInfo.singer)") {{ musicInfo.singer }}
           .album.linklike(v-if="musicInfo.album" :title="$t('player__detail_search_album')" @click.stop="searchKeyword(musicInfo.album)") {{ musicInfo.album }}
+        .artworkOptions(role="group" :aria-label="$t('setting__play_detail_artwork_mode')")
+          button(type="button" :aria-pressed="isSquareArtwork" @click.stop="setArtworkMode('square')") {{ $t('setting__play_detail_artwork_square') }}
+          button(type="button" :aria-pressed="!isSquareArtwork" @click.stop="setArtworkMode('disc')") {{ $t('setting__play_detail_artwork_disc') }}
       //- 右栏：歌词/播放列表/评论 三态视图（评论改为视图内嵌，不再 absolute 叠加遮挡歌词）
       transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" mode="out-in")
         LyricPlayer(v-if="visibled && detailView === 'lyric'" :key="'lyric-' + (musicInfo.id || 'no-music')")
@@ -83,14 +73,15 @@ import MusicComment from './components/MusicComment/index.vue'
 import ControlBtnsLeftHeader from './ControlBtnsLeftHeader.vue'
 import ControlBtnsRightHeader from './ControlBtnsRightHeader.vue'
 import { registerAutoHideMounse, unregisterAutoHideMounse } from './autoHideMounse'
-import { appSetting } from '@renderer/store/setting'
+import { appSetting, updateSetting } from '@renderer/store/setting'
 import { getCoverPalette } from '@renderer/utils/coverPalette'
 import { computeDetailAccent, DETAIL_FONT_BRIGHT, DETAIL_FONT_SHADOW, DETAIL_LYRIC_SHADOW, DETAIL_SCRIM_OPACITY } from '@renderer/utils/detailAccent'
-import useFlowRhythm from './useFlowRhythm'
+import DetailFlowBackground from './DetailFlowBackground.vue'
 
 export default {
   name: 'CorePlayDetail',
   components: {
+    DetailFlowBackground,
     ControlBtnsLeftHeader,
     ControlBtnsRightHeader,
     LyricPlayer,
@@ -100,8 +91,11 @@ export default {
   },
   setup() {
     const visibled = ref(false)
-    // Luminous Harmonic: 「节奏律动」— 封面取色模式下启用音频响应呼吸 (Pure-music AudioReactiveFlow)
-    useFlowRhythm(computed(() => appSetting['playDetail.flowMode'] == 'rhythm' && appSetting['playDetail.backgroundMode'] != 'theme'))
+    const isSquareArtwork = computed(() => appSetting['playDetail.artworkMode'] === 'square')
+    const setArtworkMode = (mode) => {
+      appSetting['playDetail.artworkMode'] = mode
+      updateSetting({ 'playDetail.artworkMode': mode })
+    }
     // Luminous Harmonic: 详情页进出过渡类名 — 360ms 入场(上滑+淡入, entrance 曲线) / 220ms 出场
     const detailEnterActive = 'detail-slide-enter-active'
     const detailEnterFrom = 'detail-slide-enter-from'
@@ -259,6 +253,7 @@ export default {
     const handleEscapeKeydown = (e) => {
       if (e.key !== 'Escape') return
       if (!isShowPlayerDetail.value) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       const tag = (e.target?.tagName || '').toLowerCase()
       if (['input', 'textarea', 'select'].includes(tag)) return
       if (e.target?.isContentEditable) return
@@ -301,6 +296,9 @@ export default {
 
     return {
       appSetting,
+      isSquareArtwork,
+      setArtworkMode,
+      coverPalette,
       detailStyle,
       detailEnterActive,
       detailEnterFrom,
@@ -383,7 +381,7 @@ export default {
   -webkit-app-region: no-drag;
   overflow: hidden;
   border-radius: @radius-border;
-  color: var(--color-font);
+  color: var(--detail-font-bright, var(--color-font));
   contain: strict;
   isolation: isolate;
   box-sizing: border-box;
@@ -430,124 +428,6 @@ export default {
     background-position: center, center, center, center, center, center, center;
   }
 }
-// Luminous Harmonic: 流光层 — Pure-music FlowingLightBackground 的 CSS 移植.
-// 原算法: 封面解码 512px → 三层 1.30/1.50/1.76 缩放、54s/40s/30s 周期旋转, 每层用
-// 「视口固定的径向蒙版」只露出一块圆形色斑 (primary 中心 50%,40% r1.12 / secondary
-// 84%,68% r0.95 / light 16%,72% r0.95, 蒙版三段衰减 58%/82%/100%), 层透明度 224/82/56,
-// 暗色风格 saturate 1.18 + brightness 0.72, 整体 320px 低分辨率渲染再放大 → 只见颜色场不见原图.
-// CSS 复刻: 蒙版挂在不旋转的父层 (色斑位置恒定), 封面纹理在子层旋转,
-// 纹理静态 blur(64px) 一次栅格化 (≈ σ12@320px 放大到全屏的柔化度).
-.bgFlow {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  overflow: hidden;
-  // Luminous Harmonic: 节奏律动的「亮度脉动」分量 — 静止 0.85, 鼓点峰值 1.0,
-  // 律动读作流光呼吸; 几何缩放幅度也已减半, 封面/歌词完全不受影响
-  opacity: var(--flow-breath, 0.9);
-}
-.flowMask {
-  position: absolute;
-  overflow: hidden;
-  translate: -50% -50%;
-  will-change: transform;
-}
-.flowPrimary {
-  width: 224vmin;
-  height: 224vmin;
-  left: 50%;
-  top: 40%;
-  opacity: .88;
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 58%, rgb(0 0 0 / .82) 82%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side, #000 58%, rgb(0 0 0 / .82) 82%, transparent 100%);
-  animation: flow-drift-primary 54s ease-in-out infinite alternate;
-}
-.flowSecondary {
-  width: 190vmin;
-  height: 190vmin;
-  left: 84%;
-  top: 68%;
-  opacity: .32;
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 52%, rgb(0 0 0 / .39) 82%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side, #000 52%, rgb(0 0 0 / .39) 82%, transparent 100%);
-  animation: flow-drift-secondary 40s ease-in-out infinite alternate;
-}
-.flowLight {
-  width: 190vmin;
-  height: 190vmin;
-  left: 16%;
-  top: 72%;
-  opacity: .22;
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 52%, rgb(0 0 0 / .39) 82%, transparent 100%);
-  mask-image: radial-gradient(circle closest-side, #000 52%, rgb(0 0 0 / .39) 82%, transparent 100%);
-  animation: flow-drift-light 30s ease-in-out infinite alternate;
-}
-.flowTex {
-  position: absolute;
-  // 纹理尺度 ≈ 视口 (160vmin): 封面按此尺度铺开, 三个斑各自看到封面的不同区域
-  // (对齐 Pure-music 的 viewport×1.30 crop), 旋转绕斑心, 对角半径 113vmin 恰好盖住蒙版衰减区
-  left: 50%;
-  top: 50%;
-  width: 260vmin;
-  height: 260vmin;
-  margin: -130vmin 0 0 -130vmin;
-  background-image: var(--detail-cover-image);
-  background-size: 320vmin 320vmin;
-  background-position: center;
-  // Pure-music 暗色风格: saturate 1.25 + brightness 0.88 (黑抬升由基底近似);
-  // blur 一次栅格化, 旋转只动 transform, 模糊零重复开销
-  filter: blur(48px) saturate(1.25) brightness(.88);
-  will-change: transform;
-  animation: flow-rotate-1 54s linear infinite;
-}
-// Luminous Harmonic: 色彩分离的关键 — 三个斑采样封面的不同区域
-// (Pure-music 靠每层的 texture offset 0.41/-0.42 实现同效), 否则全部糊成一种颜色
-.flowSecondary .flowTex {
-  background-position: 24% 62%;
-  animation: flow-rotate-2 40s linear infinite reverse;
-}
-.flowLight .flowTex {
-  background-position: 76% 70%;
-  animation: flow-rotate-3 30s linear infinite reverse;
-}
-// 暂停时整个流光场静止 (对齐 Pure-music: 非播放态 flow speed = 0)
-.container.paused {
-  .flowMask,
-  .flowTex {
-    animation-play-state: paused;
-  }
-}
-@keyframes flow-rotate-1 {
-  from { transform: rotate(0deg) scale(var(--flow-scale, 1)); }
-  to { transform: rotate(360deg) scale(var(--flow-scale, 1)); }
-}
-@keyframes flow-rotate-2 {
-  from { transform: rotate(0deg) scale(var(--flow-scale, 1)); }
-  to { transform: rotate(360deg) scale(var(--flow-scale, 1)); }
-}
-@keyframes flow-rotate-3 {
-  from { transform: rotate(0deg) scale(var(--flow-scale, 1)); }
-  to { transform: rotate(360deg) scale(var(--flow-scale, 1)); }
-}
-// 色斑位置的正弦微漂移 (Pure-music driftAmp 0.052 的收敛近似)
-@keyframes flow-drift-primary {
-  0% { transform: translate(-2.6%, 2.6%); }
-  50% { transform: translate(0, -2.2%); }
-  100% { transform: translate(2.6%, -1.2%); }
-}
-@keyframes flow-drift-secondary {
-  0% { transform: translate(2.2%, 1.8%); }
-  50% { transform: translate(-1.8%, 0); }
-  100% { transform: translate(0, -2.2%); }
-}
-@keyframes flow-drift-light {
-  0% { transform: translate(-2.4%, -2%); }
-  50% { transform: translate(2%, 1.6%); }
-  100% { transform: translate(-1.2%, 2.2%); }
-}
-// 主题模式无封面流光 — 省去三层合成
-.themeBackground .bgFlow { display: none; }
 
 .main {
   flex: auto;
@@ -560,7 +440,9 @@ export default {
   z-index: 1;
 }
 .left {
-  flex: 0 0 min(40%, 480px);
+  flex: 0 0 min(42%, 500px);
+  justify-content: center;
+  min-width: 0;
   display: flex;
   flex-flow: column nowrap;
   align-items: center;
@@ -633,8 +515,9 @@ export default {
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 1;
+  flex: 0 1 auto;
   min-height: 0;
+  padding: 28px 0;
 }
 // Luminous Harmonic: 换歌封面过渡 — 淡入 + 上移 8% + 缩放 0.92→1（500ms，Pure-music 同款）
 .coverTransition {
@@ -654,7 +537,7 @@ export default {
   position: relative;
   // Luminous Harmonic: 干净的旋转封面 — 无留白/无渐变环/无白线圈
   // (用户反馈: 去掉封面外的留白和两圈白线); 尺寸约束保持
-  width: min(clamp(220px, 24vw, 320px), max(140px, calc(100vh - 380px)));
+  width: min(100%, clamp(160px, 27vw, 380px), max(120px, calc(100vh - 350px)));
   min-width: 0;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -667,8 +550,9 @@ export default {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 50%;
-  opacity: .96;
+  display: block;
+  border-radius: inherit;
+  opacity: 1;
   // Luminous Harmonic: 动画默认 running, 暂停由 inline style :animation-play-state 控制 (isPlay 绑定)
   animation: detail-artwork-spin 24s linear infinite;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12);
@@ -690,7 +574,7 @@ export default {
   height: 100%;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: inherit;
   color: rgb(255 255 255 / .86);
   background: radial-gradient(circle closest-side, color-mix(in srgb, var(--detail-accent-color) 70%, transparent), color-mix(in srgb, var(--color-app-background) 86%, transparent));
   font: 700 28px Consolas, monospace;
@@ -715,7 +599,7 @@ export default {
   .main { margin: 0 16px; gap: 12px; }
   .left { flex-basis: 34%; padding: 22px 10px 12px; }
   // Luminous Harmonic: 去掉 min-width:120px（极窄窗口 <410px 时会溢出裁切），改由宽度约束自适应
-  .artwork { width: min(30vw, 220px); min-width: 0; padding: 7px; }
+  .artwork { width: min(100%, 28vw, max(100px, calc(100vh - 330px))); min-width: 0; }
   .artworkCenter { width: 16px; height: 16px; border-width: 4px; }
   .songName { font-size: 18px; }
   .singer { font-size: 12px; margin-top: 5px; }
@@ -735,5 +619,47 @@ export default {
 @media (prefers-reduced-motion: reduce) {
   .flowMask,
   .flowTex { animation: none; }
+}
+
+.artworkSquare {
+  border-radius: clamp(12px, 1.8vw, 22px);
+  .img { animation: none; }
+}
+.artworkOptions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 7%, transparent);
+  button {
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 11px;
+    opacity: .7;
+    transition: background .18s, opacity .18s;
+    &[aria-pressed='true'] {
+      background: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 15%, transparent);
+      opacity: 1;
+    }
+    &:hover { opacity: 1; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .img, .coverTransition { animation: none; }
+}
+:global(.disableAnimation) .img { animation: none; }
+@media (max-height: 620px) {
+  .left { padding-top: 8px; padding-bottom: 8px; }
+  .artworkStage { padding: 10px 0; }
+  .meta { margin-top: 8px; }
+  .artworkOptions { margin-top: 6px; }
 }
 </style>

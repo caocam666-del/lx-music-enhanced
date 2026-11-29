@@ -1,7 +1,10 @@
 <template>
   <div id="my-list" :class="$style.container" @click="handleContainerClick">
+    <header class="ui-page-heading"><h1>{{ $t('my_list') }}</h1></header>
+    <div :class="$style.body">
     <MyList ref="myList" :list-id="listId" @show-menu="$refs.musicList.handleMenuClick()" />
     <MusicList ref="musicList" :list-id="listId" @show-menu="$refs.myList.handleMenuClick()" />
+    </div>
   </div>
 </template>
 
@@ -66,10 +69,12 @@ export default {
   overflow: hidden;
   height: 100%;
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   position: relative;
 }
 
+.body { display: flex; flex: 1; min-height: 0; min-width: 0; gap: 16px; }
 </style>

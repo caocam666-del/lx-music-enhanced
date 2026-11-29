@@ -26,8 +26,7 @@ transition(name="diag")
 
 <script>
 import { computed, ref } from '@common/utils/vueTools'
-import { diagnosis } from '@renderer/core/player/diagnosis'
-import { buildDiagnosisReport } from '@renderer/core/player/diagnosis'
+import { diagnosis, buildDiagnosisReport } from '@renderer/core/player/diagnosis'
 import { clipboardWriteText } from '@common/utils/electron'
 
 const RESULT_KEY = {
@@ -71,7 +70,7 @@ export default {
     const resultLabel = (a) => window.i18n.t(RESULT_KEY[a.result] ?? 'diag__result_fail')
 
     const handleCopy = () => {
-      void clipboardWriteText(buildDiagnosisReport())
+      clipboardWriteText(buildDiagnosisReport())
       copyLabel.value = window.i18n.t('diag__copied')
       setTimeout(() => { copyLabel.value = '' }, 1500)
     }

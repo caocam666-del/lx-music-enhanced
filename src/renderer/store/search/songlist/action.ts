@@ -1,4 +1,4 @@
-import { markRawList } from '@common/utils/vueTools'
+import { markRawList, reactive } from '@common/utils/vueTools'
 import music from '@renderer/utils/musicSdk'
 import { sortInsert, similar } from '@common/utils/common'
 
@@ -85,7 +85,7 @@ export const resetListInfo = (sourceId: LX.OnlineSource | 'all'): [] => {
   return []
 }
 
-export const search = async(text: string, page: number, sourceId: LX.OnlineSource | 'all'): Promise<ListInfoItem[]> => {
+const searchRequest = async(text: string, page: number, sourceId: LX.OnlineSource | 'all', requestId: number): Promise<ListInfoItem[]> => {
   const listInfo = listInfos[sourceId]!
   if (!text) return resetListInfo(sourceId)
   const key = `${page}__${sourceId}__${text}`
@@ -107,7 +107,7 @@ export const search = async(text: string, page: number, sourceId: LX.OnlineSourc
       }))
     }
     return Promise.all(task).then((results: SearchResult[]) => {
-      if (key != listInfo.key) return []
+      if (key != listInfo.key || requestIds[sourceId] !== requestId) return []
       return setLists(results, page, text)
     })
   } else {
@@ -115,9 +115,10 @@ export const search = async(text: string, page: number, sourceId: LX.OnlineSourc
     listInfo.noItemLabel = window.i18n.t('list__loading')
     listInfo.key = key
     return (music[sourceId]?.songList.search(text, page, listInfo.limit).then((data: SearchResult) => {
-      if (key != listInfo.key) return []
+      if (key != listInfo.key || requestIds[sourceId] !== requestId) return []
       return setList(data, page, text)
     }) ?? Promise.reject(new Error('source not found: ' + sourceId))).catch((error: any) => {
+      if (requestIds[sourceId] !== requestId) return []
       resetListInfo(sourceId)
       listInfo.noItemLabel = window.i18n.t('list__load_failed')
       console.log(error)
@@ -126,3 +127,17 @@ export const search = async(text: string, page: number, sourceId: LX.OnlineSourc
   }
 }
 
+
+// Track the actual request lifecycle, including cached/empty queries and stale failures.
+export const loading = reactive<Partial<Record<LX.OnlineSource | 'all', boolean>>>({})
+const requestIds: Partial<Record<LX.OnlineSource | 'all', number>> = {}
+export const search = async(text: string, page: number, sourceId: LX.OnlineSource | 'all'): Promise<ListInfoItem[]> => {
+  const requestId = (requestIds[sourceId] ?? 0) + 1
+  requestIds[sourceId] = requestId
+  loading[sourceId] = Boolean(text)
+  try {
+    return await searchRequest(text, page, sourceId, requestId)
+  } finally {
+    if (requestIds[sourceId] === requestId) loading[sourceId] = false
+  }
+}

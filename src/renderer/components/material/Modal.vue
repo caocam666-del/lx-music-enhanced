@@ -3,9 +3,9 @@
     <div v-if="showModal" ref="dom_container" :class="$style.container">
       <div :class="[$style.modal, {[$style.filter]: filter, [$style.modalActive]: showContent}]" @click="bgClose && close()">
         <transition :enter-active-class="inClass" :leave-active-class="outClass" @after-enter="$emit('after-enter', $event)" @after-leave="handleAfterLeave">
-          <div v-show="showContent" :class="[$style.content, { [$style.frosted]: frosted }]" :style="contentStyle" @click.stop>
+          <div v-show="showContent" ref="dom_dialog" role="dialog" :aria-modal="showContent ? true : undefined" :inert="!showContent" tabindex="-1" :class="[$style.content, { [$style.frosted]: frosted }]" :style="contentStyle" @click.stop>
             <header :class="$style.header">
-              <button v-if="closeBtn" type="button" @click="close">
+              <button v-if="closeBtn" type="button" :aria-label="$t('close')" @click="close">
                 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="100%" viewBox="0 0 212.982 212.982" space="preserve">
                   <use xlink:href="#icon-delete" />
                 </svg>
@@ -25,6 +25,7 @@ import { nextTick } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 
 let modalCount = 0
+const modalStack = []
 export default {
   props: {
     frosted: {
@@ -110,15 +111,50 @@ export default {
   mounted() {
     if (this.show) this.handleShowChange(true)
     this.setRandomAnimation()
+    document.addEventListener('keydown', this.handleDialogKeydown, true)
   },
   beforeUnmount() {
     // Luminous Harmonic: 标记已卸载, 拦截 nextTick/watch 回调在卸载后碰 DOM (避免 Vue scheduler parentNode 崩溃)
+    document.removeEventListener('keydown', this.handleDialogKeydown, true)
+    this.removeFromStack()
+    this.removeClass()
+    this.restoreFocus()
     this.isUnmounted = true
     this.showModal = false
     this.showContent = false
     this.removeClass()
   },
   methods: {
+    removeFromStack() {
+      const index = modalStack.indexOf(this)
+      if (index >= 0) modalStack.splice(index, 1)
+      modalCount = modalStack.length
+    },
+    restoreFocus() {
+      if (this._previousFocus?.isConnected) this._previousFocus.focus({ preventScroll: true })
+      this._previousFocus = null
+    },
+    handleDialogKeydown(event) {
+      if (!this.showContent || modalStack[modalStack.length - 1] !== this) return
+      if (event.key === 'Escape' && (this.closeBtn || this.bgClose)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        this.close()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const dialog = this.$refs.dom_dialog
+      const elements = [...dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+        .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[inert]'))
+      if (!elements.length) { event.preventDefault(); dialog.focus(); return }
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault(); last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault(); first.focus()
+      }
+    },
     handleShowChange(val) {
       if (val) {
         // const dom = document.getElementById(this.teleport)
@@ -126,7 +162,10 @@ export default {
         //   // dom.t
         // }
         this.setRandomAnimation()
-        this.modalCount = ++modalCount
+        this._previousFocus = document.activeElement
+        if (!modalStack.includes(this)) modalStack.push(this)
+        modalCount = modalStack.length
+        this.modalCount = modalCount
         this.showModal = true
         void nextTick(() => {
           if (this.isUnmounted) return
@@ -138,18 +177,25 @@ export default {
             this.isAddedClass = true
           }
           this.showContent = true
+          void nextTick(() => {
+            const dialog = this.$refs.dom_dialog
+            if (!this.showContent || !dialog) return
+            const title = dialog.querySelector('h1, h2, h3, legend')
+            dialog.setAttribute('aria-label', title?.textContent?.trim() || document.title)
+            const target = dialog.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])')
+            ;(target || dialog).focus({ preventScroll: true })
+          })
         })
       } else {
-        if (modalCount > 0) this.modalCount = --modalCount
+        this.removeFromStack()
+        this.modalCount = modalCount
         this.removeClass()
         this.showContent = false
       }
     },
     removeClass() {
-      if (!this.isAddedClass) return
-      if (this.isUnmounted) return
       const node = this.$refs.dom_container?.parentNode
-      if (node?.classList) node.classList.remove('show-modal')
+      if (node?.classList) node.classList.toggle('show-modal', modalStack.some(vm => vm !== this && vm.teleport === this.teleport && vm.showContent))
       this.isAddedClass = false
     },
     setRandomAnimation() {
@@ -168,6 +214,7 @@ export default {
     handleAfterLeave(event) {
       this.$emit('after-leave', event)
       this.showModal = false
+      this.restoreFocus()
     },
   },
 }
@@ -237,8 +284,9 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   z-index: 100;
-  background-color: color-mix(in srgb, var(--glass-surface-strong, var(--color-content-background)) calc(var(--glass-alpha, .8) * 100%), transparent);
-  backdrop-filter: blur(var(--glass-blur-strong, 40px)) saturate(1.3);
+  background-color: var(--ui-elevated, var(--color-content-background));
+  color: var(--ui-text, var(--color-font));
+  border: 1px solid var(--ui-border, var(--glass-stroke));
 }
 
 // Luminous Harmonic: 磨砂主题色浮窗变体 — 主色渐变玻璃 + 主色描边光晕 (随主题变色)
@@ -274,9 +322,12 @@ export default {
   button {
     border: none;
     cursor: pointer;
-    padding: 6px 9px;
+    padding: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     background-color: transparent;
-    color: var(--color-primary-dark-500-alpha-500);
+    color: var(--ui-muted, var(--color-font));
     outline: none;
     transition: background-color 0.2s ease;
     line-height: 0;

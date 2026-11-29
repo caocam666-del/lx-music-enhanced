@@ -2,6 +2,10 @@
 dt#play_detail {{ $t('setting__play_detail') }}
 dd
   .gap-top
+    h3#play_detail_artwork_mode {{ $t('setting__play_detail_artwork_mode') }}
+    base-checkbox.gap-left(id="setting_play_detail_artwork_square" name="setting_play_detail_artwork" :model-value="appSetting['playDetail.artworkMode']" need value="square" :label="$t('setting__play_detail_artwork_square')" @update:model-value="updateSetting({'playDetail.artworkMode': $event})")
+    base-checkbox.gap-left(id="setting_play_detail_artwork_disc" name="setting_play_detail_artwork" :model-value="appSetting['playDetail.artworkMode'] || 'disc'" need value="disc" :label="$t('setting__play_detail_artwork_disc')" @update:model-value="updateSetting({'playDetail.artworkMode': $event})")
+  .gap-top
     base-checkbox(id="setting_play_detail_font_zoom_enable" :model-value="appSetting['playDetail.isZoomActiveLrc']" :label="$t('setting__play_detail_font_zoom')" @update:model-value="updateSetting({'playDetail.isZoomActiveLrc': $event})")
   .gap-top
     base-checkbox(id="setting_play_detail_lyric_delayScroll" :model-value="appSetting['playDetail.isDelayScroll']" :label="$t('setting__play_detail_lyric_delay_scroll')" @update:model-value="updateSetting({ 'playDetail.isDelayScroll': $event })")
@@ -18,6 +22,7 @@ dd
   // Luminous Harmonic: 流光背景动效 — 动态流光 (缓慢漂移) / 节奏律动 (跟随音乐节奏呼吸, Pure-music AudioReactiveFlow)
   .gap-top
     h3#play_detail_flow {{ $t('setting__play_detail_flow') }}
+    base-checkbox.gap-left(id="setting_play_detail_flow_static" name="setting_play_detail_flow" :model-value="appSetting['playDetail.flowMode']" need value="static" :label="$t('setting__play_detail_flow_static')" @update:model-value="updateSetting({'playDetail.flowMode': $event})")
     base-checkbox.gap-left(id="setting_play_detail_flow_dynamic" name="setting_play_detail_flow" :model-value="appSetting['playDetail.flowMode']" need value="dynamic" :label="$t('setting__play_detail_flow_dynamic')" @update:model-value="updateSetting({'playDetail.flowMode': $event})")
     base-checkbox.gap-left(id="setting_play_detail_flow_rhythm" name="setting_play_detail_flow" :model-value="appSetting['playDetail.flowMode']" need value="rhythm" :label="$t('setting__play_detail_flow_rhythm')" @update:model-value="updateSetting({'playDetail.flowMode': $event})")
   // Luminous Harmonic: 功能组件颜色 — 歌词高亮/进度条/播放控制/功能按钮的强调色来源:

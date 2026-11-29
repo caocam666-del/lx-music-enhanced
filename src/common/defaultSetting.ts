@@ -20,6 +20,7 @@ const defaultSetting: LX.AppSetting = {
   'common.controlBtnPosition': isMac ? 'left' : 'right',
   // Luminous Harmonic: 侧栏折叠态 (220px ↔ 72px 图标模式), 由侧栏上的切换按钮控制
   'common.asideCollapsed': false,
+  'common.uiDensity': 'comfortable',
   'common.playBarProgressStyle': 'full', // Luminous Harmonic: 横跨整个底部 (Spotify 风)
   // Luminous Harmonic: 播放栏波浪进度条 (full/mini 使用与 middle 同款 SVG 正弦波; 关闭时 full 用 canvas 波形、mini 用胶囊条)
   'common.playBarWave': true,
@@ -93,6 +94,7 @@ const defaultSetting: LX.AppSetting = {
   'playDetail.isDelayScroll': false,
   // Luminous Harmonic: 黑胶中心圆点 (部分封面中心有主体, 可关掉避免遮挡)
   'playDetail.isShowArtworkCenter': true,
+  'playDetail.artworkMode': 'disc',
   'playDetail.backgroundMode': 'cover',
   // Luminous Harmonic: 流光背景动效 — dynamic 动态流光 / rhythm 节奏律动 (音频响应呼吸)
   'playDetail.flowMode': 'dynamic',

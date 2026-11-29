@@ -51,7 +51,7 @@ export default ({ listRef, list }) => {
   let lastSelectIndex = -1
   const listItemHeight = computed(() => {
     // Luminous Harmonic: Pure-music 风格卡片行 (封面 + 两行文字) — 行高 4 倍字号 (默认 64px)
-    return Math.ceil((isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) * 4)
+    return Math.ceil((isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) * (appSetting['common.uiDensity'] === 'compact' ? 2.75 : 3.5))
   })
 
   const removeAllSelect = () => {

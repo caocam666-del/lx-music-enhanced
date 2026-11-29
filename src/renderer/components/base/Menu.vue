@@ -1,12 +1,13 @@
 <template>
   <teleport to="#root">
-    <ul ref="dom_menu" :class="$style.list" :style="menuStyles" role="toolbar" :aria-hidden="!modelValue">
+    <ul ref="dom_menu" :class="$style.list" :style="menuStyles" role="menu" :aria-hidden="!modelValue" :inert="!modelValue" @keydown="handleKeydown">
       <li
         v-for="item in menus"
         v-show="!item.hide && (item.action == 'download' ? appSetting['download.enable'] : true)"
         :key="item.action"
+        :data-index="menus.indexOf(item)"
         :class="$style.listItem"
-        role="tab"
+        role="menuitem"
         tabindex="0"
         :aria-label="item[itemName]"
         ignore-tip
@@ -68,11 +69,25 @@ export default {
       if (item?.disabled) return
       emit('menu-click', item)
     }
+    const handleKeydown = (event) => {
+      const items = [...dom_menu.value.querySelectorAll('[role="menuitem"]')]
+      const current = items.indexOf(document.activeElement)
+      if (event.key === 'Escape') { event.preventDefault(); onHide(); return }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (items[current]) menuClick(menus[items[current].dataset.index])
+        return
+      }
+      const next = event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length : (current - 1 + items.length) % items.length
+      items[next]?.focus()
+    }
 
     return {
       dom_menu,
       menuStyles,
       menuClick,
+      handleKeydown,
       appSetting,
     }
   },

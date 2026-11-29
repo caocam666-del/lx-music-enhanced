@@ -17,6 +17,8 @@ declare global {
        * 窗口大小id
        */
       'common.fontSize': number
+      /** 界面密度，同时控制列表虚拟行高与封面尺寸。 */
+      'common.uiDensity': 'comfortable' | 'compact'
 
       /**
        * 是否以全屏启动
@@ -372,6 +374,8 @@ declare global {
        * 播放详情页-是否显示黑胶中心圆点
        */
       'playDetail.isShowArtworkCenter': boolean
+      /** 播放详情封面：静态方形 / 旋转圆形，与背景模式独立。 */
+      'playDetail.artworkMode': 'square' | 'disc'
       /**
        * 播放详情页背景配色来源
        */
@@ -379,7 +383,7 @@ declare global {
       /**
        * 播放详情页-流光背景动效 (dynamic / rhythm)
        */
-      'playDetail.flowMode': 'dynamic' | 'rhythm'
+      'playDetail.flowMode': 'static' | 'dynamic' | 'rhythm'
       /**
        * 播放详情页-功能组件颜色 (cover 封面取色 / rgb 字符串主题色)
        */

@@ -1,5 +1,7 @@
 <template>
   <div :class="$style.leaderboard">
+    <header class="ui-page-heading"><h1>{{ $t('leaderboard') }}</h1></header>
+    <div :class="$style.body">
     <div :class="$style.lists">
       <div :class="$style.listsSelect">
         <base-selection :model-value="source" :class="$style.select" :list="sourceList" item-key="id" item-name="name" @update:model-value="handleToggleSource" />
@@ -8,6 +10,7 @@
     </div>
     <div :class="$style.list">
       <MusicList ref="musicListRef" :source="source" :board-id="boardId" @show-menu="$refs.boardListRef?.hideMenu()" />
+    </div>
     </div>
   </div>
 </template>
@@ -98,9 +101,10 @@ export default {
 .leaderboard {
   height: 100%;
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   position: relative;
 }
 .header {
@@ -126,13 +130,14 @@ export default {
 
 .lists {
   flex: none;
-  width: 14.8%;
+  width: clamp(128px, 18%, 200px);
   display: flex;
   flex-flow: column nowrap;
   // Luminous Harmonic: 统一透明度公式 (乘全局 --glass-alpha, 与我的列表侧栏一致)
   background-color: color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);
   border-right: 1px solid var(--glass-stroke, transparent);
-  border-radius: @radius-glass 0 0 @radius-glass;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
 }
 .listsHeader {
   position: relative;
@@ -201,4 +206,5 @@ export default {
   // }
 }
 
+.body { display: flex; flex: 1; min-height: 0; min-width: 0; gap: 16px; }
 </style>

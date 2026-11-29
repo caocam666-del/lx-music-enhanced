@@ -72,7 +72,7 @@ const toggleCollapse = () => {
   align-items: center;
   gap: 12px;
   padding: 4px 8px;
-  margin-bottom: 32px;
+  margin-bottom: 22px;
   // Luminous Harmonic: 折叠/展开时与侧栏宽度动画同步 (280ms), 不再瞬跳
   transition: gap 280ms cubic-bezier(0.4, 0, 0.2, 1), padding 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -139,5 +139,10 @@ const toggleCollapse = () => {
 
 .controlBtns {
   margin-top: auto;
+}
+@media (max-width: 900px) {
+  .brand { gap: 0; padding: 4px 0; justify-content: center; }
+  .brandText { display: none; }
+  .controlBtns { padding: 0; }
 }
 </style>

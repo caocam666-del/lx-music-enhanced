@@ -169,7 +169,7 @@ export default {
   // width: 100%;
   // height: 100%;
   // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: 12px 16px;
+  padding: var(--ui-space);
   box-sizing: border-box;
   display: flex;
   flex-flow: column nowrap;
@@ -179,19 +179,21 @@ export default {
   flex: none;
   display: flex;
   flex-flow: row nowrap;
-  height: 96px;
-  margin: 0 15px 10px;
-  padding: 8px;
+  min-height: 152px;
+  gap: 20px;
+  margin: 0 0 20px;
+  padding: 20px;
   box-sizing: border-box;
   border-radius: @radius-glass;
   background-color: color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);
-  backdrop-filter: blur(var(--glass-blur, 20px)) saturate(1.3);
+
   box-shadow: var(--glass-shadow, 0 8px 32px rgba(15,23,42,0.06)), inset 0 0 0 1px var(--glass-stroke, transparent);
   transition: box-shadow @transition-fast, background-color @transition-fast;
 }
 .songListHeaderLeft {
   flex: none;
-  height: 100%;
+  width: 112px;
+  height: 112px;
   aspect-ratio: 1 / 1;
   position: relative;
   overflow: hidden;
@@ -218,9 +220,10 @@ export default {
   padding: 4px 12px;
   min-width: 0;
   h3 {
-    .mixin-ellipsis-1();
+    .mixin-ellipsis(2);
+    font-size: 22px;
     line-height: 1.3;
-    padding-bottom: 6px;
+    padding-bottom: 10px;
     font-weight: 700;
     letter-spacing: 0.01em;
     color: var(--color-font);
@@ -228,27 +231,31 @@ export default {
   p {
     .mixin-ellipsis(3);
     font-size: 12px;
-    line-height: 1.2;
-    color: var(--color-font-label);
+    line-height: 1.6;
+    color: var(--ui-muted);
   }
 }
 .songListHeaderRight {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding-right: 15px;
-
-  .headerRightBtn {
-    border-radius: 0;
-    &:first-child {
-      border-top-left-radius: 4px;
-      border-bottom-left-radius: 4px;
-    }
-    &:last-child {
-      border-top-right-radius: 4px;
-      border-bottom-right-radius: 4px;
-    }
-  }
+  align-content: center;
+  gap: 8px;
+  max-width: 240px;
+  .headerRightBtn { border-radius: 10px; }
+}
+@media (max-width: 1000px) {
+  .songListHeader { flex-wrap: wrap; gap: 12px; padding: 16px; }
+  .songListHeaderRight { max-width: none; width: 100%; padding-left: 124px; }
+  .songListHeaderMiddle { width: calc(100% - 140px); }
+}
+@media (max-height: 650px) {
+  .songListHeader { min-height: 100px; padding: 12px; gap: 12px; }
+  .songListHeaderLeft { width: 72px; height: 72px; }
+  .songListHeaderMiddle h3 { font-size: 18px; }
+  .songListHeaderMiddle p { -webkit-line-clamp: 1; }
+  .songListHeaderRight { padding-left: 0; }
 }
 
 .list {

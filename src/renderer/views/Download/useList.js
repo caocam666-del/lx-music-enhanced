@@ -50,7 +50,7 @@ export default ({ listRef, list, listAll }) => {
 
   let lastSelectIndex = -1
   const listItemHeight = computed(() => {
-    return Math.ceil((isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) * 4)
+    return Math.ceil((isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) * (appSetting['common.uiDensity'] === 'compact' ? 2.75 : 3.5))
   })
 
   const removeAllSelect = () => {

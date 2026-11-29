@@ -4,7 +4,7 @@ import { lyric, setLines, setOffset, setTempOffset, setText } from '@renderer/st
 import { coverAccent, coverPalette, isPlay, musicInfo } from '@renderer/store/player/state'
 import { setStatusText } from '@renderer/store/player/action'
 import { playProgress } from '@renderer/store/player/playProgress'
-import { markRawList, watch } from '@common/utils/vueTools'
+import { markRawList, watch, onBeforeUnmount } from '@common/utils/vueTools'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 import { onNewDesktopLyricProcess } from '@renderer/utils/ipc'
 import { pause as pausePlayer, play as playPlayer, playNext, playPrev, togglePlay } from '@renderer/core/player'
@@ -246,16 +246,14 @@ export const init = () => {
     void refreshCoverColors()
   })
 
-  /**
-   * 主题切换后重推一次信息。
-   *
-   * 主题模式下强调色是**按当前主题主色实时算**的（见 getThemeIslandAccent），
-   * 不重推的话歌词窗会一直沿用上一条 set_info 里的旧色，
-   * 表现为"换了主题岛还是老颜色"。
-   */
-  watch(() => appSetting['theme.id'], () => {
+  // Resolve colors after the stylesheet is applied, including system appearance
+  // changes and edits to the currently selected theme (whose id does not change).
+  const handleThemeApplied = () => { sendInfo() }
+  window.addEventListener('lx-theme-applied', handleThemeApplied)
+  onBeforeUnmount(() => { window.removeEventListener('lx-theme-applied', handleThemeApplied) })
+  watch(() => [appSetting['desktopLyric.island.colorSource'], appSetting['playDetail.backgroundMode'], appSetting['playDetail.uiAccent']], () => {
     sendInfo()
-  })
+  }, { flush: 'post' })
 }
 
 export const setLyricOffset = (offset: number) => {
@@ -445,23 +443,31 @@ export const sendInfo = () => {
  * 结果与详情页一致；取到新颜色后立即推给歌词窗。
  */
 const coverColorsCache = new Map()
-export const refreshCoverColors = async () => {
+let coverRequestVersion = 0
+export const refreshCoverColors = async() => {
+  const version = ++coverRequestVersion
   const url = musicInfo.pic
-  if (!url) return
+  const resetColors = () => {
+    coverAccent.value = '102, 126, 255'
+    coverPalette.value = []
+    sendInfo()
+  }
+  if (!url) { resetColors(); return }
   const result = await resolveCoverColors({
     url,
     cache: coverColorsCache,
-    loadImage: (coverUrl: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+    loadImage: async(coverUrl: string) => new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new window.Image()
-      image.onload = () => resolve(image)
-      image.onerror = () => reject(new Error('cover load failed'))
+      image.onload = () => { resolve(image) }
+      image.onerror = () => { reject(new Error('cover load failed')) }
       image.src = coverUrl
     }),
     extractPalette: (image: HTMLImageElement, key: string) => getCoverPalette(image, key),
   })
-  if (!result) return
-  // 同一张封面可能已被详情页写入，避免重复赋值触发无谓的重渲染
-  if (coverAccent.value == result.accent) return
+  if (version !== coverRequestVersion || url !== musicInfo.pic) return
+  if (!result) { resetColors(); return }
+  // Different covers can share a dominant color but have different palettes.
+  if (coverAccent.value === result.accent && coverPalette.value.join('|') === result.palette.join('|')) return
   coverAccent.value = result.accent
   coverPalette.value = result.palette
   // 取色完成后把新颜色推给歌词窗

@@ -1,6 +1,7 @@
 <template>
   <button
     :class="[$style.btn, {[$style.min]: min}, {[$style.outline]: outline}]"
+    type="button"
     tabindex="0"
     :disabled="disabled"
   >
@@ -32,8 +33,10 @@ export default {
 
 .btn {
   display: inline-block;
-  border: none;
-  border-radius: @form-radius;
+  border: 1px solid transparent;
+  border-radius: var(--lx-radius-sm, @form-radius);
+  box-sizing: border-box;
+  line-height: 20px;
   cursor: pointer;
   padding: 8px 15px;
   color: var(--color-button-font);

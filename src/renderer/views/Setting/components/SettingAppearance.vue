@@ -31,6 +31,12 @@ dd
       @update:model-value="updateSetting({'common.windowSizeId': $event})")
 
 dd
+  h3#basic_ui_density {{ $t('ui_density') }}
+  div
+    base-checkbox.gap-left(id="setting_density_comfortable" name="setting_density" need :model-value="appSetting['common.uiDensity'] || 'comfortable'" value="comfortable" :label="$t('ui_density_comfortable')" @update:model-value="updateSetting({'common.uiDensity': $event})")
+    base-checkbox.gap-left(id="setting_density_compact" name="setting_density" need :model-value="appSetting['common.uiDensity']" value="compact" :label="$t('ui_density_compact')" @update:model-value="updateSetting({'common.uiDensity': $event})")
+
+dd
   h3#basic_font_size {{ $t('setting__basic_font_size') }}
   div
     base-checkbox.gap-left(
@@ -57,27 +63,27 @@ dd
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 界面圆角
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ uiRadius }}px
-      input(type="range" v-model.number="uiRadius" min="0" max="24" step="1" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="uiRadius" type="range" min="0" max="24" step="1" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 卡片透明度
         span(style="font-size:11px;color:var(--color-font-label);min-width:48px;text-align:right") {{ glassAlpha }}%
-      input(type="range" v-model.number="glassAlpha" min="30" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="glassAlpha" type="range" min="30" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景透明度
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ bgAlpha }}%
-      input(type="range" v-model.number="bgAlpha" min="40" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="bgAlpha" type="range" min="40" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景强度
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ lxWallpaperStrength }}%
-      input(type="range" v-model.number="lxWallpaperStrength" min="0" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="lxWallpaperStrength" type="range" min="0" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景模糊
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ lxWallpaperBlur }}px
-      input(type="range" v-model.number="lxWallpaperBlur" min="0" max="30" step="1" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="lxWallpaperBlur" type="range" min="0" max="30" step="1" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span Wallpaper Engine 动态壁纸
@@ -88,7 +94,7 @@ dd
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 自定义壁纸
         span(style="display:flex;gap:6px")
-          input(type="file" ref="wallpaperInput" accept="image/*" style="display:none" @change="handleWallpaperSelect")
+          input(ref="wallpaperInput" type="file" accept="image/*" style="display:none" @change="handleWallpaperSelect")
           button(style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="$refs.wallpaperInput.click()") 选择图片
           button(v-if="wallpaper" style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="clearWallpaper") 清除
 
@@ -110,17 +116,21 @@ dd
   div
     // Luminous Harmonic: 用字符串值走 radio 模式 — base-checkbox 的 need 模式在布尔 model 下
     // handleInput 恒发 true, 导致"关闭"点不动 (原 bug)
-    base-checkbox.gap-left(id="setting_basic_playbar_wave_on" name="setting_basic_playbar_wave"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_wave_on" name="setting_basic_playbar_wave"
       need :model-value="appSetting['common.playBarWave'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_wave_on')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
-    base-checkbox.gap-left(id="setting_basic_playbar_wave_off" name="setting_basic_playbar_wave"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_wave_off" name="setting_basic_playbar_wave"
       need :model-value="appSetting['common.playBarWave'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_wave_off')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
 
 dd
   h3#basic_playbar_visualization {{ $t('setting__basic_playbar_visualization') }}
   div
-    base-checkbox.gap-left(id="setting_basic_playbar_visualization_on" name="setting_basic_playbar_visualization"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_visualization_on" name="setting_basic_playbar_visualization"
       need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_visualization_on')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
-    base-checkbox.gap-left(id="setting_basic_playbar_visualization_off" name="setting_basic_playbar_visualization"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_visualization_off" name="setting_basic_playbar_visualization"
       need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_visualization_off')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
 
 ThemeSelectorModal(v-model="isShowThemeSelectorModal")

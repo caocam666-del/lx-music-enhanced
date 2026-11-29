@@ -1,6 +1,5 @@
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from '@common/utils/vueTools'
 import { throttle, formatPlayTime2 } from '@common/utils/common'
-import { scrollTo } from '@common/utils/renderer'
 import { play } from '@renderer/core/player/action'
 import { appSetting, updateSetting as saveSetting } from '@renderer/store/setting'
 // import { player as eventPlayerNames } from '@renderer/event/names'
@@ -72,7 +71,9 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     point.x = rect.x
     point.y = rect.y
     let dom = document.elementFromPoint(point.x, point.y)
-    if (dom_pre_line === dom) return
+    if (!dom || dom_pre_line === dom) return
+    const row = dom.closest?.('.line-content')
+    if (row) dom = row
     if (dom.tagName == 'SPAN') {
       dom = dom.parentNode.parentNode
     } else if (dom.classList.contains('line')) {
@@ -102,12 +103,30 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     if (isShowLyricProgressSetting.value) throttleSetTime()
   }
 
-  const handleScrollLrc = (duration = 700) => {
-    if (!dom_lines?.length || !dom_lyric.value) return
-    if (isSkipMouseEnter) return
-    if (isStopScroll.value) return
-    let dom_p = dom_lines[lyric.line]
-    cancelScrollFn = scrollTo(dom_lyric.value, dom_p ? (dom_p.offsetTop - dom_lyric.value.clientHeight * 0.38) : 0, duration)
+  const handleScrollLrc = (duration = 460) => {
+    const container = dom_lyric.value
+    if (!dom_lines?.length || !container || isSkipMouseEnter || isStopScroll.value) return
+    cancelScrollFn?.()
+    cancelScrollFn = null
+    const line = dom_lines[lyric.line]
+    const target = line ? line.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - container.clientHeight * 0.38 : 0
+    const to = Math.max(0, Math.min(container.scrollHeight - container.clientHeight, target))
+    const from = container.scrollTop
+    if (document.documentElement.classList.contains('disableAnimation') || window.matchMedia('(prefers-reduced-motion: reduce)').matches || duration <= 0) {
+      container.scrollTop = to
+      return
+    }
+    let frame = 0
+    const started = performance.now()
+    const tick = (now) => {
+      const progress = Math.min(1, (now - started) / duration)
+      const ease = 1 - Math.pow(1 - progress, 4)
+      container.scrollTop = from + (to - from) * ease
+      if (progress < 1) frame = window.requestAnimationFrame(tick)
+      else cancelScrollFn = null
+    }
+    frame = window.requestAnimationFrame(tick)
+    cancelScrollFn = () => { window.cancelAnimationFrame(frame) }
   }
   const clearLyricScrollTimeout = () => {
     if (!timeout) return
@@ -182,7 +201,7 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     // Luminous Harmonic: 立即本地回写 (响应式生效) + 异步持久化 —
     // 若只调 updateSetting (IPC 往返), appSetting 要等主进程回推才更新, 缩放会有明显延迟感
     appSetting['playDetail.style.fontSize'] = next
-    void saveSetting({ 'playDetail.style.fontSize': next })
+    saveSetting({ 'playDetail.style.fontSize': next })
     return true
   }
 
@@ -216,34 +235,26 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     dom_lyric_text.value.appendChild(dom_line_content)
     nextTick(() => {
       dom_lines = dom_lyric.value.querySelectorAll('.line-content')
-      handleScrollLrc()
+      handleScrollLrc(0)
     })
   }
   const handleLyricTransitionEnter = () => {
     if (pendingLines && lyric.lines === pendingLines) setLyric(pendingLines)
   }
 
-  const initLrc = (lines, oLines) => {
+  const initLrc = (lines) => {
     isSetedLines = true
-    if (oLines) {
-      if (lines.length) {
-        setLyric(lines)
-      } else {
-        // The old lyric node may already be gone while the out-in transition
-        // is leaving. There is nothing to scroll until the next lyric mounts.
-        if (!dom_lyric.value) {
-          pendingLines = null
-          dom_lines = null
-          return
-        }
-        cancelScrollFn = scrollTo(dom_lyric.value, 0, 300, () => {
-          if (lyric.lines !== lines) return
-          setLyric(lines)
-        }, 50)
-      }
-    } else {
-      setLyric(lines)
+    cancelScrollFn?.()
+    clearTimeout(delayScrollTimeout)
+    clearLyricScrollTimeout()
+    isStopScroll.value = false
+    if (!lines.length) {
+      pendingLines = null
+      dom_lines = null
+      if (dom_lyric_text.value) dom_lyric_text.value.textContent = ''
+      return
     }
+    setLyric(lines)
   }
 
   let delayScrollTimeout
@@ -251,7 +262,8 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     if (line < 0) return
     if (line == 0 && isSetedLines) return isSetedLines = false
     isSetedLines &&= false
-    if (oldLine == null || line - oldLine != 1) return handleScrollLrc()
+    clearTimeout(delayScrollTimeout)
+    if (oldLine == null || line - oldLine != 1) return handleScrollLrc(120)
 
     // Luminous Harmonic: 默认下一句开始唱的同时立即平滑滚动（滚动动画本身 700ms 缓动形成平滑上移）；
     // "延迟歌词滚动"设置开启时恢复 600ms 延迟（当前句唱完片刻再上移）
@@ -271,16 +283,36 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
   watch(() => lyric.lines, initLrc, { flush: 'post' })
   watch(() => lyric.line, scrollLine)
 
+  let layoutObserver = null
+  watch(dom_lyric, (node) => {
+    layoutObserver?.disconnect()
+    if (!node) return
+    layoutObserver = new window.ResizeObserver(() => { handleScrollLrc(0) })
+    layoutObserver.observe(node)
+    if (dom_lyric_text.value) layoutObserver.observe(dom_lyric_text.value)
+  }, { flush: 'post' })
+  watch(() => playProgress.nowPlayTime, (value, previous) => {
+    if (previous != null && (value < previous - 0.25 || value - previous > 1.5)) {
+      clearTimeout(delayScrollTimeout)
+      isStopScroll.value = false
+      handleScrollLrc(0)
+    }
+  }, { flush: 'post' })
+
   onMounted(() => {
     document.addEventListener('mousemove', handleMouseMsMove)
     document.addEventListener('mouseup', handleMouseMsUp)
     document.addEventListener('touchmove', handleTouchMove)
     document.addEventListener('touchend', handleMouseMsUp)
 
-    initLrc(lyric.lines, null)
+    initLrc(lyric.lines)
   })
 
   onBeforeUnmount(() => {
+    cancelScrollFn?.()
+    clearLyricScrollTimeout()
+    clearTimeout(delayScrollTimeout)
+    layoutObserver?.disconnect()
     document.removeEventListener('mousemove', handleMouseMsMove)
     document.removeEventListener('mouseup', handleMouseMsUp)
     document.removeEventListener('touchmove', handleTouchMove)

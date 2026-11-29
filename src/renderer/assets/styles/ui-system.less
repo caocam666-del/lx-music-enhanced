@@ -1,0 +1,67 @@
+// Semantic surfaces adapt existing built-in and imported themes without
+// replacing their accent, wallpaper or saved transparency preferences.
+:root {
+  --ui-surface: var(--color-content-background, var(--luminous-bg-base, #f7f9fb));
+  --ui-panel: color-mix(in srgb, var(--ui-surface) 84%, transparent);
+  --ui-elevated: color-mix(in srgb, var(--ui-surface) 96%, var(--color-font) 4%);
+  --ui-text: var(--color-font);
+  --ui-muted: color-mix(in srgb, var(--ui-text) 68%, var(--ui-surface));
+  --ui-border: color-mix(in srgb, var(--ui-text) 12%, transparent);
+  --ui-hover: color-mix(in srgb, var(--ui-text) 6%, transparent);
+  --ui-selected: color-mix(in srgb, var(--color-primary) 13%, var(--ui-surface));
+  --ui-radius: var(--lx-radius, 12px);
+  --ui-radius-lg: var(--lx-radius-lg, 18px);
+  --ui-space: 24px;
+  --ui-control-height: 36px;
+  --ui-row-height: 56px;
+  --ui-shadow: 0 12px 40px rgb(0 0 0 / .09);
+}
+html[data-ui-density='compact'] {
+  --ui-space: 16px;
+  --ui-row-height: 44px;
+  --ui-control-height: 32px;
+}
+.ui-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 18px;
+  h1 { font-size: 26px; line-height: 1.3; font-weight: 700; letter-spacing: -.035em; }
+  p { font-size: 12px; color: var(--ui-muted); }
+}
+.ui-surface {
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+.ui-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--ui-control-height);
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background .16s, border-color .16s;
+  &:hover { background: var(--ui-selected); border-color: var(--color-primary); }
+  &:disabled { cursor: default; opacity: .5; }
+}
+#root :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+@media (max-width: 900px) { :root { --ui-space: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  #root *, #root *::before, #root *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
