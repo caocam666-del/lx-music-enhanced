@@ -99,32 +99,32 @@ dd
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 界面圆角
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ uiRadius }}px
-      input(type="range" v-model.number="uiRadius" min="0" max="24" step="1" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="uiRadius" type="range" min="0" max="24" step="1" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 卡片透明度
         span(style="font-size:11px;color:var(--color-font-label);min-width:48px;text-align:right") {{ glassAlpha }}%
-      input(type="range" v-model.number="glassAlpha" min="30" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="glassAlpha" type="range" min="30" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景透明度
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ bgAlpha }}%
-      input(type="range" v-model.number="bgAlpha" min="40" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="bgAlpha" type="range" min="40" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景强度
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ lxWallpaperStrength }}%
-      input(type="range" v-model.number="lxWallpaperStrength" min="0" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="lxWallpaperStrength" type="range" min="0" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景模糊
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ lxWallpaperBlur }}px
-      input(type="range" v-model.number="lxWallpaperBlur" min="0" max="30" step="1" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="lxWallpaperBlur" type="range" min="0" max="30" step="1" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 自定义壁纸
         span(style="display:flex;gap:6px")
-          input(type="file" ref="wallpaperInput" accept="image/*" style="display:none" @change="handleWallpaperSelect")
+          input(ref="wallpaperInput" type="file" accept="image/*" style="display:none" @change="handleWallpaperSelect")
           button(style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="$refs.wallpaperInput.click()") 选择图片
           button(v-if="wallpaper" style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="clearWallpaper") 清除
 
@@ -146,17 +146,21 @@ dd
   div
     // Luminous Harmonic: 用字符串值走 radio 模式 — base-checkbox 的 need 模式在布尔 model 下
     // handleInput 恒发 true, 导致"关闭"点不动 (原 bug)
-    base-checkbox.gap-left(id="setting_basic_playbar_wave_on" name="setting_basic_playbar_wave"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_wave_on" name="setting_basic_playbar_wave"
       need :model-value="appSetting['common.playBarWave'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_wave_on')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
-    base-checkbox.gap-left(id="setting_basic_playbar_wave_off" name="setting_basic_playbar_wave"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_wave_off" name="setting_basic_playbar_wave"
       need :model-value="appSetting['common.playBarWave'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_wave_off')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
 
 dd
   h3#basic_playbar_visualization {{ $t('setting__basic_playbar_visualization') }}
   div
-    base-checkbox.gap-left(id="setting_basic_playbar_visualization_on" name="setting_basic_playbar_visualization"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_visualization_on" name="setting_basic_playbar_visualization"
       need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_visualization_on')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
-    base-checkbox.gap-left(id="setting_basic_playbar_visualization_off" name="setting_basic_playbar_visualization"
+    base-checkbox.gap-left(
+id="setting_basic_playbar_visualization_off" name="setting_basic_playbar_visualization"
       need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_visualization_off')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
 
 ThemeSelectorModal(v-model="isShowThemeSelectorModal")
@@ -180,6 +184,7 @@ import PlayTimeoutModal from './PlayTimeoutModal.vue'
 import UserApiModal from './UserApiModal.vue'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 import { applyWallpaper } from '@renderer/utils/wallpaper'
+import { readVisualPreference, writeVisualPreference } from '@renderer/utils/visualPreferences'
 import { getThemes, applyTheme, findTheme, buildBgUrl } from '@renderer/store/utils'
 
 export default {
@@ -389,13 +394,12 @@ export default {
 
 
     // Luminous Harmonic: 圆角 / 透明度滑块 (localStorage 持久化避免切换后重置)
-    const uiRadius = ref(Number(localStorage.getItem('lx-uiRadius')) || 12)
-    const glassAlpha = ref(Number(localStorage.getItem('lx-glassAlpha')) || 80)
-    const bgAlpha = ref(Number(localStorage.getItem('lx-bgAlpha')) || 100)
-    // Luminous Harmonic: 背景强度/模糊 (对标 PureMusic 背景设置) —
-    // 强度以亮度自适应透明度为基准做倍率 (40 = 原行为), 模糊为像素值
-    const lxWallpaperStrength = ref(Number(localStorage.getItem('lx-wallpaper-strength')) || 40)
-    const lxWallpaperBlur = ref(Number(localStorage.getItem('lx-wallpaper-blur')) || 0)
+    const uiRadius = ref(readVisualPreference('lx-uiRadius', 12, 0, 24))
+    const glassAlpha = ref(readVisualPreference('lx-glassAlpha', 80, 30, 100))
+    const bgAlpha = ref(readVisualPreference('lx-bgAlpha', 100, 40, 100))
+    // Luminous Harmonic: 背景强度/模糊 (对标 PureMusic 背景设置)
+    const lxWallpaperStrength = ref(readVisualPreference('lx-wallpaper-strength', 40, 0, 100))
+    const lxWallpaperBlur = ref(readVisualPreference('lx-wallpaper-blur', 0, 0, 30))
     const applyUI = () => {
       const r = uiRadius.value
       document.documentElement.style.setProperty('--lx-radius', r + 'px')
@@ -409,11 +413,11 @@ export default {
       document.documentElement.style.setProperty('--lx-wallpaper-strength', String(lxWallpaperStrength.value))
       document.documentElement.style.setProperty('--lx-wallpaper-blur', lxWallpaperBlur.value + 'px')
       // 持久化到 localStorage (切页面后不丢失)
-      localStorage.setItem('lx-uiRadius', r)
-      localStorage.setItem('lx-glassAlpha', glassAlpha.value)
-      localStorage.setItem('lx-bgAlpha', bgAlpha.value)
-      localStorage.setItem('lx-wallpaper-strength', lxWallpaperStrength.value)
-      localStorage.setItem('lx-wallpaper-blur', lxWallpaperBlur.value)
+      writeVisualPreference('lx-uiRadius', r)
+      writeVisualPreference('lx-glassAlpha', glassAlpha.value)
+      writeVisualPreference('lx-bgAlpha', bgAlpha.value)
+      writeVisualPreference('lx-wallpaper-strength', lxWallpaperStrength.value)
+      writeVisualPreference('lx-wallpaper-blur', lxWallpaperBlur.value)
     }
     watch(uiRadius, applyUI)
     watch(glassAlpha, applyUI)

@@ -8,7 +8,7 @@
   >
     <component :is="contentEl" :class="contentClass" :style="contentStyle">
       <div v-for="item in views" :key="item.key" :class="item.cls" :style="item.style" @animationend="handleRowAnimationEnd(item, $event)">
-        <slot name="default" v-bind="{ item: item.item, index: item.index }" />
+        <slot name="default" v-bind="{ item: item.item, index: item.index, visible: item.visible }" />
       </div>
     </component>
     <slot name="footer" />
@@ -116,6 +116,11 @@ export default {
       type: Number,
       required: true,
     },
+    // Render nearby rows before they enter view so their metadata and covers can preload.
+    overscan: {
+      type: Number,
+      default: 2,
+    },
     keyName: {
       type: String,
       required: true,
@@ -135,6 +140,8 @@ export default {
     let endIndex = -1
     let scrollTop = -1
     let cachedList = []
+    let renderStart = -1
+    let renderEnd = -1
     let cancelScroll = null
     let isAutoScrolling = false
     let scrollToValue = 0
@@ -154,27 +161,29 @@ export default {
       item.cls = undefined
     }
 
-    const createList = (startIndex, endIndex) => {
-      const cache = cachedList.slice(startIndex, endIndex)
+    const createList = (startIndex, endIndex, visibleStart, visibleEnd) => {
       const list = props.list.slice(startIndex, endIndex).map((item, i) => {
-        if (cache[i]) return cache[i]
-        const top = (startIndex + i) * props.itemHeight
         const index = startIndex + i
         const key = item[props.keyName]
-        const entry = {
+        const visible = index >= visibleStart && index <= visibleEnd
+        const entry = cachedList[index]
+        if (entry && entry.item === item && entry.visible === visible) return entry
+        const top = index * props.itemHeight
+        const created = {
           item,
           top,
           style: { position: 'absolute', left: 0, right: 0, top: top + 'px', height: props.itemHeight + 'px' },
           index,
           key,
-          cls: undefined,
+          visible,
+          cls: entry?.cls,
         }
         // 仅首次出现的行播放入场动画, 方向跟随滚动方向
-        if (!seenRowKeys.has(key)) {
+        if (!entry && !seenRowKeys.has(key)) {
           trackSeenRowKey(key)
-          entry.cls = lastEnterDir === 'up' ? 'lx-row-enter-up' : 'lx-row-enter-down'
+          created.cls = lastEnterDir === 'up' ? 'lx-row-enter-up' : 'lx-row-enter-down'
         }
-        return cachedList[index] = entry
+        return cachedList[index] = created
       })
       return list
     }
@@ -183,42 +192,25 @@ export default {
     const updateView = (currentScrollTop = dom_scrollContainer.value?.scrollTop) => {
       // 卸载后排队的 nextTick/rAF 仍可能触发, 此时滚动容器已为 null, 跳过即可
       if (currentScrollTop == null || !dom_scrollContainer.value) return
-      // const currentScrollTop = this.$refs.dom_scrollContainer.scrollTop
       const itemHeight = props.itemHeight
       const currentStartIndex = Math.floor(currentScrollTop / itemHeight)
       const scrollContainerHeight = dom_scrollContainer.value.clientHeight
       const currentEndIndex = currentStartIndex + Math.ceil(scrollContainerHeight / itemHeight)
+      const overscanRows = Math.ceil(scrollContainerHeight / itemHeight * Math.max(0, props.overscan))
+      const nextRenderStart = Math.max(0, currentStartIndex - overscanRows)
+      const nextRenderEnd = Math.min(props.list.length, currentEndIndex + 1 + overscanRows)
       const continuous = currentStartIndex <= endIndex && currentEndIndex >= startIndex
-      const currentStartRenderIndex = Math.max(currentStartIndex, 0)
-      const currentEndRenderIndex = currentEndIndex + 1
       // Luminous Harmonic: 记录滚动方向, 决定新入场的行从上方还是下方滑入
       if (scrollTop >= 0) lastEnterDir = currentScrollTop >= scrollTop ? 'down' : 'up'
-      // console.log(continuous)
-      // debugger
-      if (continuous) {
-        // if (Math.abs(currentScrollTop - this.scrollTop) < this.itemHeight * 0.6) return
-        // console.log('update')
-        // if (currentScrollTop > scrollTop) { // scroll down
-        //   // console.log('scroll down')
-        //   views.value = createList(currentStartRenderIndex, currentEndRenderIndex)
-        //   // views.value.push(...list.slice(list.indexOf(views.value[views.value.length - 1]) + 1))
-        //   // // if (this.views.length > 100) {
-        //   // nextTick(() => {
-        //   //   views.value.splice(0, views.value.indexOf(list[0]))
-        //   // })
-        //   // }
-        // } else if (currentScrollTop < scrollTop) { // scroll up
-        //   // console.log('scroll up')
-        //   views.value = createList(currentStartRenderIndex, currentEndRenderIndex)
-        // } else return
-        if (currentScrollTop == scrollTop && endIndex >= currentEndIndex) return
+      const visibleEnd = Math.min(props.list.length - 1, currentEndIndex)
+      const unchanged = continuous && currentScrollTop == scrollTop &&
+        nextRenderStart >= renderStart && nextRenderEnd <= renderEnd && visibleEnd <= endIndex
+      if (!unchanged) {
         requestAnimationFrame(() => {
-          views.value = createList(currentStartRenderIndex, currentEndRenderIndex)
+          views.value = createList(nextRenderStart, nextRenderEnd, currentStartIndex, visibleEnd)
         })
-      } else {
-        requestAnimationFrame(() => {
-          views.value = createList(currentStartRenderIndex, currentEndRenderIndex)
-        })
+        renderStart = nextRenderStart
+        renderEnd = nextRenderEnd
       }
       startIndex = currentStartIndex
       endIndex = currentEndIndex
@@ -298,6 +290,8 @@ export default {
       cachedList = Array(list.length)
       startIndex = -1
       endIndex = -1
+      renderStart = -1
+      renderEnd = -1
       if (cachedList.length) {
         void nextTick(() => {
           requestAnimationFrame(() => {
@@ -323,11 +317,12 @@ export default {
       cachedList = Array(props.list.length)
       startIndex = -1
       endIndex = -1
+      renderStart = -1
+      renderEnd = -1
 
       if (props.list.length) {
         void nextTick(() => {
           requestAnimationFrame(() => {
-            console.log('updateView')
             updateView()
           })
         })

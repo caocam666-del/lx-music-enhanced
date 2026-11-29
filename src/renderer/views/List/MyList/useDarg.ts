@@ -4,10 +4,11 @@ import { userLists } from '@renderer/store/list/state'
 import useDarg from '@renderer/utils/compositions/useDrag'
 
 
-export default ({ dom_lists_list, handleSaveListName, handleMenuClick }: {
+export default ({ dom_lists_list, handleSaveListName, handleMenuClick, canDrag = () => true }: {
   dom_lists_list: Ref<HTMLElement | null>
   handleSaveListName: () => Promise<void> | void
   handleMenuClick: () => void
+  canDrag?: () => boolean
 }) => {
   const isModDown = ref(false)
   const styles = useCssModule()
@@ -17,7 +18,11 @@ export default ({ dom_lists_list, handleSaveListName, handleMenuClick }: {
     dragingItemClassName: styles.dragingItem,
     filter: 'default-list',
     onUpdate(newIndex: number, oldIndex: number) {
-      void updateUserListPosition({ ids: [userLists[oldIndex - 2].id], position: newIndex - 2 })
+      const oldUserIndex = oldIndex - 4
+      const newUserIndex = newIndex - 4
+      const item = userLists[oldUserIndex]
+      if (!item || newUserIndex < 0) return
+      void updateUserListPosition({ ids: [item.id], position: newUserIndex })
     },
   })
 
@@ -32,6 +37,7 @@ export default ({ dom_lists_list, handleSaveListName, handleMenuClick }: {
         default: if ((event!.target as HTMLElement).isContentEditable) return
       }
 
+      if (!canDrag()) return
       isModDown.value = true
       setDisabled(false)
       void handleSaveListName()

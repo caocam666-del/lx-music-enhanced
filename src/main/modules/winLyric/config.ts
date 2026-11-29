@@ -85,6 +85,8 @@ export const setLrcConfig = (keys: Array<keyof LX.AppSetting>, setting: Partial<
       keys.includes('desktopLyric.island.height') ||
       keys.includes('desktopLyric.island.margin') ||
       keys.includes('desktopLyric.island.autoWidth') ||
+      keys.includes('desktopLyric.island.expandWidth') ||
+      keys.includes('desktopLyric.island.expandHeight') ||
       // 歌词行数 / 字号直接决定卡片需要多高，改了必须重新落位，否则歌词区被压掉一行
       keys.includes('desktopLyric.island.lyricLines') ||
       keys.includes('desktopLyric.island.lyricFontSize')
@@ -92,7 +94,13 @@ export const setLrcConfig = (keys: Array<keyof LX.AppSetting>, setting: Partial<
       // 不强制收起：沿用当前展开状态。
       // 强制 { expanded: false } 会在展开时把窗口缩成胶囊，而渲染层仍显示卡片
       // → 表现为"展开后内容被压扁"。
-      if (global.lx.appSetting['desktopLyric.mode'] == 'island') resetIslandPosition()
+      if (global.lx.appSetting['desktopLyric.mode'] == 'island') {
+        // A dock change intentionally re-anchors; dimension/content changes preserve
+        // the user's saved relative placement while clamping to the new bounds.
+        resetIslandPosition(keys.includes('desktopLyric.island.dock')
+          ? { dock: global.lx.appSetting['desktopLyric.island.dock'] }
+          : undefined)
+      }
     }
     // 歌词条（任务栏歌词）宽度变更 → 重新贴到任务栏并应用新宽度。
     // 之前只有灵动岛的键会触发重排，改「歌词条宽度」滑块完全没反应。

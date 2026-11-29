@@ -42,7 +42,7 @@ const ISLAND_AUTO_MAX = 420
 /** 收起态尺寸（胶囊）：autoWidth 开启时用内容实测宽度，否则用设置里的固定宽度 */
 const getIslandCollapsedSize = () => {
   const fixed = Math.max(200, global.lx.appSetting['desktopLyric.island.width'] ?? 320)
-  const auto = global.lx.appSetting['desktopLyric.island.autoWidth'] !== false
+  const auto = global.lx.appSetting['desktopLyric.island.autoWidth']
   const width = auto && islandContentWidth > 0
     ? Math.max(ISLAND_AUTO_MIN, Math.min(ISLAND_AUTO_MAX, Math.round(islandContentWidth)))
     : fixed
@@ -91,69 +91,92 @@ export const getIslandBounds = (opts?: { display?: Electron.Display, dock?: stri
   return { x, y, width, height }
 }
 
-/** 岛窗口当前所在的显示器（按窗口中心点判定；拔掉副屏时回落到主屏） */
+/** Resolve the preferred display, retaining identity across work-area changes. */
 const getCurrentDisplay = (): Electron.Display => {
-  if (!browserWindow) return screen.getPrimaryDisplay()
-  const bounds = browserWindow.getBounds()
-  return screen.getDisplayNearestPoint({
-    x: Math.round(bounds.x + bounds.width / 2),
-    y: Math.round(bounds.y + bounds.height / 2),
+  const displays = screen.getAllDisplays()
+  const savedId = global.lx.appSetting['desktopLyric.island.displayId']
+  const identified = savedId == null ? null : displays.find(display => display.id === savedId)
+  if (identified) return identified
+  const bounds = browserWindow?.getBounds()
+  const legacyX = global.lx.appSetting['desktopLyric.x']
+  const legacyY = global.lx.appSetting['desktopLyric.y']
+  const point = bounds
+    ? { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) }
+    : (Number.isFinite(legacyX) && Number.isFinite(legacyY)
+        ? { x: Math.round(legacyX! + (getIslandCollapsedSize().width / 2)), y: Math.round(legacyY! + (getIslandCollapsedSize().height / 2)) }
+        : null)
+  return point ? screen.getDisplayNearestPoint(point) : screen.getPrimaryDisplay()
+}
+
+const clampIslandPosition = (x: number, y: number, width: number, height: number, display: Electron.Display) => {
+  const { workArea } = display
+  return {
+    x: Math.max(workArea.x, Math.min(workArea.x + Math.max(0, workArea.width - width), Math.round(x))),
+    y: Math.max(workArea.y, Math.min(workArea.y + Math.max(0, workArea.height - height), Math.round(y))),
+  }
+}
+
+const getSavedIslandBounds = (display: Electron.Display, expanded: boolean): Electron.Rectangle | null => {
+  const { width, height } = expanded ? getIslandExpandedSize() : getIslandCollapsedSize()
+  const setting = global.lx.appSetting
+  const offsetX = setting['desktopLyric.island.offsetX']
+  const offsetY = setting['desktopLyric.island.offsetY']
+  const x = Number.isFinite(offsetX) ? display.workArea.x + offsetX! : setting['desktopLyric.x']
+  const y = Number.isFinite(offsetY) ? display.workArea.y + offsetY! : setting['desktopLyric.y']
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  const clamped = clampIslandPosition(x!, y!, width, height, display)
+  return { ...clamped, width, height }
+}
+
+const saveIslandPlacement = (bounds: Electron.Rectangle, display = getCurrentDisplay()) => {
+  global.lx.event_app.update_config({
+    'desktopLyric.x': bounds.x,
+    'desktopLyric.y': bounds.y,
+    'desktopLyric.island.displayId': display.id,
+    'desktopLyric.island.offsetX': bounds.x - display.workArea.x,
+    'desktopLyric.island.offsetY': bounds.y - display.workArea.y,
   })
 }
 
-/** 把岛复位到当前显示器的停靠位置（右键菜单 / 拔屏回落都用它） */
+const getIslandMorphTarget = (display: Electron.Display, expanded: boolean): Electron.Rectangle => {
+  const current = browserWindow?.getBounds()
+  const size = expanded ? getIslandExpandedSize() : getIslandCollapsedSize()
+  const dock = global.lx.appSetting['desktopLyric.island.dock'] ?? 'top'
+  if (!current) return getIslandBounds({ display, expanded })
+  let { x, y } = current
+  if (dock == 'top' || dock == 'bottom') {
+    x += Math.round((current.width - size.width) / 2)
+    if (dock == 'bottom') y += current.height - size.height
+  } else {
+    y += Math.round((current.height - size.height) / 2)
+    if (dock == 'right') x += current.width - size.width
+  }
+  const position = clampIslandPosition(x, y, size.width, size.height, display)
+  return { ...position, ...size }
+}
+
+/** 把岛复位到当前/已保存显示器的停靠位置，并按实际尺寸限制在 workArea 内。 */
 export const resetIslandPosition = (opts?: { dock?: string, expanded?: boolean }) => {
   if (!browserWindow || !isIslandMode) return
-  // 先停掉进行中的尺寸补间：否则补间会在本次 setBounds 之后继续按旧目标写，
-  // 把窗口留在错误尺寸上（曾出现"展开后窗口只有几十像素、内容被压扁"）。
   stopIslandTween()
-  // 默认沿用当前展开状态；不要默认按收起态摆放，
-  // 否则展开时被任何一次复位打断都会变成"渲染层是卡片、窗口却是胶囊大小"。
   const expanded = opts?.expanded ?? isIslandExpanded
-  const target = getIslandBounds({ display: getCurrentDisplay(), dock: opts?.dock, expanded })
+  const display = getCurrentDisplay()
+  const target = opts?.dock
+    ? getIslandBounds({ display, dock: opts.dock, expanded })
+    : (getSavedIslandBounds(display, expanded) ?? getIslandBounds({ display, expanded }))
+  const clamped = clampIslandPosition(target.x, target.y, target.width, target.height, display)
+  const finalTarget = { ...target, ...clamped }
   isWinBoundsUpdateing = true
-  browserWindow.setBounds(target, false)
+  browserWindow.setBounds(finalTarget, false)
   browserWindow.setAlwaysOnTop(true, 'screen-saver')
-  /**
-   * 只记录位置，**不写** desktopLyric.width/height。
-   *
-   * 岛的宽高是由 island.width / autoWidth / 展开尺寸推出来的（且收起态与展开态不同），
-   * 写进 desktopLyric.width 会直接覆盖掉「歌词条（bar）宽度」这个用户设置 ——
-   * 表现为切一次灵动岛、歌词条的宽度就被重置成胶囊尺寸（用户反馈）。
-   */
-  global.lx.event_app.update_config({
-    'desktopLyric.x': target.x,
-    'desktopLyric.y': target.y,
-  })
-  // 窗口在屏幕外时的兜底：与所有显示器 workArea 都不相交就回主屏
-  {
-    const bounds = browserWindow.getBounds()
-    const visible = screen.getAllDisplays().some(d => {
-      const a = d.workArea
-      return bounds.x < a.x + a.width && bounds.x + bounds.width > a.x &&
-        bounds.y < a.y + a.height && bounds.y + bounds.height > a.y
-    })
-    if (!visible) {
-      const primary = getIslandBounds({ display: screen.getPrimaryDisplay(), dock: opts?.dock, expanded })
-      browserWindow.setBounds(primary, false)
-      global.lx.event_app.update_config({
-        'desktopLyric.x': primary.x,
-        'desktopLyric.y': primary.y,
-      })
-    }
-  }
+  saveIslandPlacement(finalTarget, display)
 }
 
 const reanchorIsland = () => {
   if (!browserWindow || !isIslandMode) return
-  // 显示器插拔/分辨率变化后，若窗口已不在任何显示器可见区内 → 复位
-  const bounds = browserWindow.getBounds()
-  const visible = screen.getAllDisplays().some(d => {
-    const a = d.workArea
-    return bounds.x < a.x + a.width && bounds.x + bounds.width > a.x &&
-      bounds.y < a.y + a.height && bounds.y + bounds.height > a.y
-  })
-  if (!visible) resetIslandPosition()
+  // Always re-resolve identity and clamp using the current actual island dimensions.
+  // This handles partial overlap, work-area shifts, DPI changes, and unplugged displays.
+  resetIslandPosition()
 }
 
 // ============================ 灵动岛展开 / 收起 ============================
@@ -210,7 +233,10 @@ const tweenIslandBounds = (target: Electron.Rectangle, dock: string) => {
   const startTs = Date.now()
 
   islandTweenTimer = setInterval(() => {
-    if (!browserWindow || !isIslandMode) return stopIslandTween()
+    if (!browserWindow || !isIslandMode) {
+      stopIslandTween()
+      return
+    }
     const t = Math.min(1, (Date.now() - startTs) / ISLAND_MORPH_MS)
     const k = easeOutQuint(t)
     const width = Math.round(startW + (target.width - startW) * k)
@@ -241,7 +267,7 @@ export const setIslandContentWidth = (width: number) => {
   if (Math.abs(next - islandContentWidth) < 2) return
   islandContentWidth = next
   // 关掉自适应时不上报生效，避免和固定宽度互相拉扯
-  if (global.lx.appSetting['desktopLyric.island.autoWidth'] === false) return
+  if (!global.lx.appSetting['desktopLyric.island.autoWidth']) return
   if (!browserWindow || !isIslandMode || isIslandExpanded) return
   const dock = global.lx.appSetting['desktopLyric.island.dock'] ?? 'top'
   // 高度不变，只改宽度并按停靠边重新居中（此处必然处于收起态，不必显式指定）
@@ -251,7 +277,7 @@ export const setIslandContentWidth = (width: number) => {
 export const setIslandExpanded = (expanded: boolean) => {
   if (!browserWindow || !isIslandMode) return
   const display = getCurrentDisplay()
-  const target = getIslandBounds({ display, expanded })
+  const target = getIslandMorphTarget(display, expanded)
   const current = browserWindow.getBounds()
   /**
    * 自愈：不能只看缓存标志 isIslandExpanded，还要核对窗口**实际尺寸**。
@@ -282,7 +308,7 @@ export const setIslandExpanded = (expanded: boolean) => {
 const reconcileIslandSize = () => {
   if (!browserWindow || !isIslandMode) return
   if (islandTweenTimer) return // 正在补间，别插一脚
-  const target = getIslandBounds({ display: getCurrentDisplay(), expanded: isIslandExpanded })
+  const target = getIslandMorphTarget(getCurrentDisplay(), isIslandExpanded)
   const cur = browserWindow.getBounds()
   if (Math.abs(cur.height - target.height) <= 2 && Math.abs(cur.width - target.width) <= 2) return
   isWinBoundsUpdateing = true
@@ -481,11 +507,18 @@ const winEvent = () => {
     if (isIslandMode) {
       if (isWinBoundsUpdateing) {
         const bounds = browserWindow!.getBounds()
-        // 只存位置：宽高是灵动岛自己算的（收起/展开尺寸不同），
-        // 写进 desktopLyric.width/height 会把歌词条（bar）的宽度设置冲掉
+        // Persist DIP placement plus display identity/relative work-area offset;
+        // island dimensions remain derived and never overwrite bar settings.
+        const display = screen.getDisplayNearestPoint({
+          x: Math.round(bounds.x + bounds.width / 2),
+          y: Math.round(bounds.y + bounds.height / 2),
+        })
         saveBoundsConfig({
           'desktopLyric.x': bounds.x,
           'desktopLyric.y': bounds.y,
+          'desktopLyric.island.displayId': display.id,
+          'desktopLyric.island.offsetX': bounds.x - display.workArea.x,
+          'desktopLyric.island.offsetY': bounds.y - display.workArea.y,
         })
       } else {
         isWinBoundsUpdateing = true
@@ -598,20 +631,16 @@ export const createWindow = () => {
     width = taskbarBounds.width
     height = taskbarBounds.height
   } else if (isIslandMode) {
-    // 已有保存位置且该位置仍在某个显示器可见区内 → 沿用；否则复位到停靠位
-    const savedVisible = x != null && y != null && screen.getAllDisplays().some(d => {
-      const a = d.workArea
-      const w = global.lx.appSetting['desktopLyric.island.width'] ?? 420
-      const h = global.lx.appSetting['desktopLyric.island.height'] ?? 44
-      return x! < a.x + a.width && x! + w > a.x && y! < a.y + a.height && y! + h > a.y
-    })
-    const islandBounds = getIslandBounds()
-    if (!savedVisible) {
-      x = islandBounds.x
-      y = islandBounds.y
-    }
+    // Resolve saved display identity/relative work-area offset first, then clamp with
+    // the real collapsed dimensions (including autoWidth), preserving legacy x/y.
+    const display = getCurrentDisplay()
+    const islandBounds = getSavedIslandBounds(display, false) ?? getIslandBounds({ display })
+    x = islandBounds.x
+    y = islandBounds.y
     width = islandBounds.width
     height = islandBounds.height
+    // Persist the migrated placement immediately so later display events have identity.
+    saveIslandPlacement(islandBounds, display)
   }
   // let { width: screenWidth, height: screenHeight } = global.envParams.workAreaSize
   const winSize = (isTaskbarMode || isIslandMode)

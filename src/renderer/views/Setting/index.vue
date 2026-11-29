@@ -123,16 +123,14 @@ export default {
     // Luminous Harmonic: 设置页重构 — 16 组归纳为 10 组, 每组可堆叠多个设置组件
     const tocList = computed(() => {
       return [
-        { id: 'general', icon: 'logo', title: t('setting__general'), components: ['SettingGeneral'], searchPrefixes: ['setting__basic_show', 'setting__basic_animation', 'setting__basic_start', 'setting__basic_to_tray', 'setting__play_timeout', 'setting__basic_lang', 'setting__basic_sourcename', 'setting__other_tray_theme', 'tray_enable'] },
-        { id: 'appearance', icon: 'album', title: t('setting__appearance'), components: ['SettingAppearance'], searchPrefixes: ['setting__basic_theme', 'setting__basic_window', 'setting__basic_font', 'setting__basic_control', 'setting__basic_playbar', 'theme_', 'setting__basic_source_status'] },
-        { id: 'play', icon: 'play', title: t('setting__play'), components: ['SettingPlay', 'SettingPlayDetail'], searchPrefixes: ['setting__play', 'setting__player', 'setting__basic_source', 'setting__basic_play_quality', 'setting__play_detail', 'play_detail', 'play_timeout', 'user_api', 'open_api'] },
-        { id: 'desktop_lyric', icon: 'desktop', title: t('setting__desktop_lyric'), components: ['SettingDesktopLyric'], searchPrefixes: ['setting__desktop_lyric', 'desktop_lyric'] },
-        { id: 'search_list', icon: 'search-2', title: t('setting__search_list'), components: ['SettingSearch', 'SettingList', 'SettingOdc'], searchPrefixes: ['setting__search', 'setting__list', 'setting__odc', 'setting__dislike'] },
-        { id: 'download', icon: 'download-2', title: t('setting__download'), components: ['SettingDownload'], searchPrefixes: ['setting__download'] },
-        { id: 'hot_key', icon: 'check', title: t('setting__hot_key'), components: ['SettingHotKey'], searchPrefixes: ['setting__hot_key', 'hotkey'] },
-        { id: 'service', icon: 'refresh', title: t('setting__service_sync'), components: ['SettingSync', 'SettingOpenAPI', 'SettingNetwork'], searchPrefixes: ['setting__sync', 'setting__open_api', 'setting__network', 'open_api', 'user_api'] },
-        { id: 'data', icon: 'sdCard', title: t('setting__data_backup'), components: ['SettingBackup', 'SettingOther'], searchPrefixes: ['setting__backup', 'setting__other', 'setting__dislike'] },
-        { id: 'about', icon: 'comment', title: t('setting__about_update'), components: ['SettingUpdate', 'SettingAbout'], searchPrefixes: ['setting__update', 'setting__about'] },
+        { id: 'appearance_window', icon: 'album', title: t('ui_setting_appearance_window'), components: ['SettingGeneral', 'SettingAppearance'], searchPrefixes: ['setting__basic_show', 'setting__basic_animation', 'setting__basic_start', 'setting__basic_to_tray', 'setting__basic_theme', 'setting__basic_window', 'setting__basic_font', 'setting__basic_control', 'setting__basic_playbar', 'setting__other_tray_theme', 'theme_', 'tray_enable'] },
+        { id: 'playback_audio', icon: 'play', title: t('ui_setting_playback_audio'), components: ['SettingPlay', 'SettingPlayDetail'], searchPrefixes: ['setting__play', 'setting__player', 'setting__basic_source', 'setting__basic_play_quality', 'setting__play_detail', 'play_detail', 'play_timeout'] },
+        { id: 'lyrics_desktop', icon: 'desktop', title: t('ui_setting_lyrics_desktop'), components: ['SettingDesktopLyric'], searchPrefixes: ['setting__desktop_lyric', 'desktop_lyric'] },
+        { id: 'search_library', icon: 'search-2', title: t('ui_setting_search_library'), components: ['SettingSearch', 'SettingList', 'SettingOdc'], searchPrefixes: ['setting__search', 'setting__list', 'setting__odc', 'setting__dislike'] },
+        { id: 'download_service', icon: 'download-2', title: t('ui_setting_download_service'), components: ['SettingDownload', 'SettingSync', 'SettingOpenAPI', 'SettingNetwork'], searchPrefixes: ['setting__download', 'setting__sync', 'setting__open_api', 'setting__network', 'open_api', 'user_api'] },
+        { id: 'data', icon: 'sdCard', title: t('ui_setting_data'), components: ['SettingBackup'], searchPrefixes: ['setting__backup'] },
+        { id: 'advanced', icon: 'check', title: t('ui_setting_advanced'), components: ['SettingHotKey', 'SettingOther'], searchPrefixes: ['setting__hot_key', 'hotkey', 'setting__other', 'setting__update'] },
+        { id: 'about', icon: 'comment', title: t('setting__about'), components: ['SettingUpdate', 'SettingAbout'], searchPrefixes: ['setting__update', 'setting__about'] },
       ]
     })
 
@@ -166,22 +164,32 @@ export default {
 
     // Luminous Harmonic: 深链映射 — 旧组件名 (SettingBasic 等) 自动映射到新分类 id
     const LEGACY_ID_MAP = {
-      SettingBasic: 'general',
-      SettingPlay: 'play',
-      SettingPlayDetail: 'play',
-      SettingDesktopLyric: 'desktop_lyric',
-      SettingSearch: 'search_list',
-      SettingList: 'search_list',
-      SettingOdc: 'search_list',
-      SettingDownload: 'download',
-      SettingHotKey: 'hot_key',
-      SettingSync: 'service',
-      SettingOpenAPI: 'service',
-      SettingNetwork: 'service',
+      SettingBasic: 'appearance_window',
+      SettingGeneral: 'appearance_window',
+      SettingAppearance: 'appearance_window',
+      SettingPlay: 'playback_audio',
+      SettingPlayDetail: 'playback_audio',
+      SettingDesktopLyric: 'lyrics_desktop',
+      SettingSearch: 'search_library',
+      SettingList: 'search_library',
+      SettingOdc: 'search_library',
+      SettingDownload: 'download_service',
+      SettingHotKey: 'advanced',
+      SettingSync: 'download_service',
+      SettingOpenAPI: 'download_service',
+      SettingNetwork: 'download_service',
       SettingBackup: 'data',
       SettingOther: 'data',
       SettingUpdate: 'about',
       SettingAbout: 'about',
+      general: 'appearance_window',
+      appearance: 'appearance_window',
+      play: 'playback_audio',
+      desktop_lyric: 'lyrics_desktop',
+      search_list: 'search_library',
+      download: 'download_service',
+      hot_key: 'advanced',
+      service: 'download_service',
     }
     const activeCategoryId = ref(route.query.name
       ? (LEGACY_ID_MAP[route.query.name] ?? (tocList.value.some(t2 => t2.id == route.query.name) ? route.query.name : tocList.value[0].id))

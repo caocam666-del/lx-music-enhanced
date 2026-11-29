@@ -153,7 +153,7 @@ import WallpaperEngineModal from './WallpaperEngineModal.vue'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 // Luminous Harmonic: applyWallpaperEngine 必须导入 — 之前清除按钮调用未导入的函数直接抛错 (点击无效)
 import { applyWallpaper, applyWallpaperEngine } from '@renderer/utils/wallpaper'
-import { applyVisualPreferences } from '@renderer/utils/visualPreferences'
+import { applyVisualPreferences, readVisualPreference, writeVisualPreference } from '@renderer/utils/visualPreferences'
 import { getThemes, applyTheme, findTheme, buildBgUrl } from '@renderer/store/utils'
 
 export default {
@@ -327,20 +327,19 @@ export default {
 
 
     // Luminous Harmonic: 圆角 / 透明度滑块 (localStorage 持久化避免切换后重置)
-    const uiRadius = ref(Number(localStorage.getItem('lx-uiRadius')) || 12)
-    const glassAlpha = ref(Number(localStorage.getItem('lx-glassAlpha')) || 80)
-    const bgAlpha = ref(Number(localStorage.getItem('lx-bgAlpha')) || 100)
-    // Luminous Harmonic: 背景强度/模糊 (对标 PureMusic 背景设置) —
-    // 强度以亮度自适应透明度为基准做倍率 (40 = 原行为), 模糊为像素值
-    const lxWallpaperStrength = ref(Number(localStorage.getItem('lx-wallpaper-strength')) || 40)
-    const lxWallpaperBlur = ref(Number(localStorage.getItem('lx-wallpaper-blur')) || 0)
+    const uiRadius = ref(readVisualPreference('lx-uiRadius', 12, 0, 24))
+    const glassAlpha = ref(readVisualPreference('lx-glassAlpha', 80, 30, 100))
+    const bgAlpha = ref(readVisualPreference('lx-bgAlpha', 100, 40, 100))
+    // Luminous Harmonic: 背景强度/模糊 (对标 PureMusic 背景设置)
+    const lxWallpaperStrength = ref(readVisualPreference('lx-wallpaper-strength', 40, 0, 100))
+    const lxWallpaperBlur = ref(readVisualPreference('lx-wallpaper-blur', 0, 0, 30))
     const applyUI = () => {
       // Luminous Harmonic: 持久化到 localStorage (切页面后不丢失)
-      localStorage.setItem('lx-uiRadius', uiRadius.value)
-      localStorage.setItem('lx-glassAlpha', glassAlpha.value)
-      localStorage.setItem('lx-bgAlpha', bgAlpha.value)
-      localStorage.setItem('lx-wallpaper-strength', lxWallpaperStrength.value)
-      localStorage.setItem('lx-wallpaper-blur', lxWallpaperBlur.value)
+      writeVisualPreference('lx-uiRadius', uiRadius.value)
+      writeVisualPreference('lx-glassAlpha', glassAlpha.value)
+      writeVisualPreference('lx-bgAlpha', bgAlpha.value)
+      writeVisualPreference('lx-wallpaper-strength', lxWallpaperStrength.value)
+      writeVisualPreference('lx-wallpaper-blur', lxWallpaperBlur.value)
       // 实际应用统一走共享实现 (与 App.vue 启动恢复一致)
       applyVisualPreferences()
     }

@@ -23,20 +23,20 @@
       </div>
       <div :class="$style.content">
         <div v-show="!noItem && displayList.length" ref="dom_listContent" :class="$style.content">
-          <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
-            <template #default="{ item }">
+          <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" :overscan="2" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+            <template #default="{ item, visible }">
                               <div
                   class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
                   @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
                 >
-                  <div v-lazy-pic="item" :class="$style.cover">
+                  <div v-lazy-pic="{ item, visible }" :class="$style.cover">
                     <div :class="$style.coverFallback">
                       <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="55%" viewBox="0 0 512 512" space="preserve">
                         <use xlink:href="#icon-musicFile" />
                       </svg>
                     </div>
                     <img
-                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="lazy" decoding="async"
+                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                       :class="$style.coverImg" :aria-label="item.name"
                       @error="$event.target.style.display = 'none'"
                     >
@@ -73,19 +73,19 @@
             </template>
           </base-virtualized-list>
           <base-virtualized-list v-else ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
-            <template #default="{ item }">
+            <template #default="{ item, visible }">
                               <div
                   class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
                   @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
                 >
-                  <div v-lazy-pic="item" :class="$style.cover">
+                  <div v-lazy-pic="{ item, visible }" :class="$style.cover">
                     <div :class="$style.coverFallback">
                       <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="55%" viewBox="0 0 512 512" space="preserve">
                         <use xlink:href="#icon-musicFile" />
                       </svg>
                     </div>
                     <img
-                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="lazy" decoding="async"
+                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                       :class="$style.coverImg" :aria-label="item.name"
                       @error="$event.target.style.display = 'none'"
                     >
@@ -146,7 +146,7 @@
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import { ref, computed } from '@common/utils/vueTools'
-import { loadLazyPic } from '@renderer/utils/lazyPic'
+import { lazyPicDirective } from '@renderer/utils/lazyPic'
 import { playMusicInfo, isPlay } from '@renderer/store/player/state'
 import { addListMusics } from '@renderer/store/list/action'
 import { loveList } from '@renderer/store/list/state'
@@ -162,11 +162,8 @@ import { appSetting } from '@renderer/store/setting'
 export default {
   name: 'MaterialOnlineList',
   directives: {
-    // Luminous Harmonic: kw/kg 等源数据不带封面, 行挂载时惰性补取 (lazyPic 内置缓存去重)
-    'lazy-pic': {
-      mounted(_el, { value }) { loadLazyPic(value) },
-      updated(_el, { value }) { loadLazyPic(value) },
-    },
+    // Nearby overscan rows preload their covers; visible rows jump the queue.
+    'lazy-pic': lazyPicDirective,
   },
   props: {
     list: {

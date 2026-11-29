@@ -4,9 +4,22 @@
 // 表现为"每次打开软件都是半透明/效果不对"。现在启动与设置页共用本函数, 保证两边一致。
 
 export const readVisualPreference = (key: string, fallback: number, min: number, max: number): number => {
-  const value = Number(localStorage.getItem(key))
-  if (!Number.isFinite(value) || localStorage.getItem(key) === null) return fallback
+  let stored: string | null
+  try { stored = localStorage.getItem(key) } catch { return fallback }
+  if (stored == null) return fallback
+  const value = Number(stored)
+  if (!Number.isFinite(value)) return fallback
   return Math.min(max, Math.max(min, value))
+}
+
+export const writeVisualPreference = (key: string, value: number): boolean => {
+  try {
+    localStorage.setItem(key, String(value))
+    return true
+  } catch (error) {
+    console.warn('[visualPreferences] failed to persist preference', key, error)
+    return false
+  }
 }
 
 export const applyVisualPreferences = (): void => {

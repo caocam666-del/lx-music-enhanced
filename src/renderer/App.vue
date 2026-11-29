@@ -72,8 +72,11 @@ const handleGoHomeKey = (e) => {
     return
   }
   if (e.key === 'Home') {
+    const target = e.target
+    const tag = (target?.tagName || '').toLowerCase()
+    if (['input', 'textarea', 'select', 'button'].includes(tag) || target?.isContentEditable || document.querySelector('[role="dialog"][aria-modal="true"]')) return
     e.preventDefault()
-    void router.push('/search')
+    void router.push('/home')
   }
 }
 // Luminous Harmonic: 滚动条滚动可见性 — 全局捕获 scroll 事件, 给正在滚动的 .scroll 容器

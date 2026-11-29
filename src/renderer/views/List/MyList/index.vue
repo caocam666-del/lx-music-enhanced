@@ -25,23 +25,29 @@
       </button>
       <button :class="$style.platformBtn" :aria-label="$t('qishui__import')" :title="$t('qishui__import')" @click="isShowQishuiImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
-          <path fill="currentColor" d="M9 3v11.1a3.5 3.5 0 1 0 2 3.15V7.2l8-1.7v5.9a3.5 3.5 0 1 0 2 3.15V2L9 4.1V3Zm2 4.1 8-1.7v2.05l-8 1.7V7.1ZM5.5 3.5 7 3.2v2.05L5.5 5.5a1.75 1.75 0 1 0 0 3.5H7v2H5.5a3.75 3.75 0 1 1 0-7.5Z"/>
+          <path fill="currentColor" d="M9 3v11.1a3.5 3.5 0 1 0 2 3.15V7.2l8-1.7v5.9a3.5 3.5 0 1 0 2 3.15V2L9 4.1V3Zm2 4.1 8-1.7v2.05l-8 1.7V7.1ZM5.5 3.5 7 3.2v2.05L5.5 5.5a1.75 1.75 0 1 0 0 3.5H7v2H5.5a3.75 3.75 0 1 1 0-7.5Z" />
         </svg>
       </button>
       <button :class="[$style.platformBtn, $style.kugouAdd]" :aria-label="$t('kugou__import')" :title="$t('kugou__import')" @click="isShowKugouImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
-          <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.4a7.6 7.6 0 1 1 0 15.2 7.6 7.6 0 0 1 0-15.2Zm-1.6 3.1v8.2l6.3-4.1-6.3-4.1Z"/>
+          <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.4a7.6 7.6 0 1 1 0 15.2 7.6 7.6 0 0 1 0-15.2Zm-1.6 3.1v8.2l6.3-4.1-6.3-4.1Z" />
         </svg>
       </button>
       <button :class="[$style.platformBtn, $style.qqAdd]" :aria-label="$t('qq__import')" :title="$t('qq__import')" @click="isShowQQImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
-          <path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 2.4 1.2 4.5 3 5.8-.4 1.1-1.1 2.6-2.2 3.6-.3.3-.1.8.3.8 1.5-.1 3-.7 4-1.5.6.1 1.2.2 1.9.2a7 7 0 0 0 0-14Zm-2.5 6.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Zm5 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z"/>
+          <path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 2.4 1.2 4.5 3 5.8-.4 1.1-1.1 2.6-2.2 3.6-.3.3-.1.8.3.8 1.5-.1 3-.7 4-1.5.6.1 1.2.2 1.9.2a7 7 0 0 0 0-14Zm-2.5 6.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Zm5 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z" />
         </svg>
       </button>
     </div>
-    <ul ref="dom_lists_list" class="scroll" :class="[$style.listsContent, { [$style.sortable]: isModDown }]">
-      <li
-        class="default-list" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
+    <label :class="$style.listSearch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.4 12.4l4.6 4.6 1.4-1.4-4.6-4.6A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></svg>
+      <input v-model.trim="listSearch" type="search" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search_tip')">
+      <button v-if="listSearch" type="button" :aria-label="$t('setting__search_clear')" @click="listSearch = ''">×</button>
+    </label>
+    <ul ref="dom_lists_list" class="scroll" role="listbox" :class="[$style.listsContent, { [$style.sortable]: isModDown }]" :aria-label="$t('my_list')" @keydown="handleListKeydown">
+      <li class="default-list" :class="$style.sectionHeading" role="presentation">{{ $t('ui_system_playlists') }}</li>
+    <li
+      class="default-list" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
         :aria-label="$t(defaultList.name)" :aria-selected="defaultList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -2)" @click="handleListToggle(defaultList.id)"
       >
@@ -56,7 +62,7 @@
         </span>
       </li>
       <li
-        class="default-list" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
+        class="default-list" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
         :aria-label="$t(loveList.name)" :aria-selected="loveList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -1)" @click="handleListToggle(loveList.id)"
       >
@@ -65,20 +71,20 @@
           {{ $t(loveList.name) }}
         </span>
       </li>
+      <li class="default-list" :class="$style.sectionHeading" role="presentation">{{ $t('ui_user_playlists') }}</li>
       <li
-        v-for="(item, index) in userLists"
-        :key="item.id" class="user-list"
-        :class="[$style.listsItem, {[$style.active]: item.id == listId}, {[$style.clicked]: rightClickItemIndex == index}, {[$style.fetching]: fetchingListStatus[item.id]}]"
-        :data-index="index" :aria-label="item.name" :aria-selected="item.id == listId" @contextmenu="handleListsItemRigthClick($event, index)"
+        v-for="entry in filteredUserLists" :key="entry.item.id" class="user-list" role="option" tabindex="0"
+        :class="[$style.listsItem, {[$style.active]: entry.item.id == listId}, {[$style.clicked]: rightClickItemIndex == entry.index}, {[$style.fetching]: fetchingListStatus[entry.item.id]}]"
+        :data-index="entry.index" :aria-label="entry.item.name" :aria-selected="entry.item.id == listId" @contextmenu="handleListsItemRigthClick($event, entry.index)"
       >
-        <span :class="$style.listsLabel" @click="handleListToggle(item.id, index + 2)">
-          <svg-icon v-if="item.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
-          <span :class="$style.listName">{{ item.name }}</span>
-          <span v-if="sourceLabels[item.source]" :class="$style.sourceLabel">{{ sourceLabels[item.source] }}</span>
+        <span :class="$style.listsLabel" @click="handleListToggle(entry.item.id, entry.index + 3)">
+          <svg-icon v-if="entry.item.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
+          <span :class="$style.listName">{{ entry.item.name }}</span>
+          <span v-if="sourceLabels[entry.item.source]" :class="$style.sourceLabel">{{ sourceLabels[entry.item.source] }}</span>
         </span>
         <base-input
-          :class="$style.listsInput" type="text" :value="item.name"
-          :placeholder="item.name" @keyup.enter="handleSaveListName(index, $event)" @blur="handleSaveListName(index, $event)"
+          :class="$style.listsInput" type="text" :value="entry.item.name"
+          :placeholder="entry.item.name" @keyup.enter="handleSaveListName(entry.index, $event)" @blur="handleSaveListName(entry.index, $event)"
         />
       </li>
       <transition enter-active-class="animated-fast slideInLeft" leave-active-class="animated-fast fadeOut" @after-leave="isNewListLeave = false" @after-enter="$refs.dom_listsNewInput.focus()">
@@ -116,7 +122,7 @@ import QQImportModal from './components/QQImportModal.vue'
 import { defaultList, loveList, userLists, fetchingListStatus } from '@renderer/store/list/state'
 import { removeUserList } from '@renderer/store/list/action'
 
-import { ref, watch } from '@common/utils/vueTools'
+import { ref, watch, computed } from '@common/utils/vueTools'
 import { useRouter } from '@common/utils/vueRouter'
 import { LIST_IDS } from '@common/constants'
 
@@ -161,6 +167,13 @@ export default {
 
     const dom_lists_list = ref(null)
     const rightClickItemIndex = ref(-10)
+    const listSearch = ref('')
+    const filteredUserLists = computed(() => {
+      const query = listSearch.value.toLocaleLowerCase()
+      return userLists
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => !query || item.name.toLocaleLowerCase().includes(query))
+    })
 
     const { handleImportList, handleExportList } = useShare()
     const { isShowListUpdateModal, handleUpdateSourceList } = useListUpdate()
@@ -232,6 +245,27 @@ export default {
       }).catch(_ => _)
     }
 
+    const handleListKeydown = (event) => {
+      const target = event.target
+      const tag = (target?.tagName || '').toLowerCase()
+      if (['input', 'textarea', 'select'].includes(tag) || target?.isContentEditable) return
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return
+      const options = [...(dom_lists_list.value?.querySelectorAll('.listsItem:not(.listsNew)') ?? [])]
+      if (!options.length) return
+      const current = options.indexOf(event.target.closest('.listsItem'))
+      if (event.key === 'Enter' || event.key === ' ') {
+        if (current < 0) return
+        event.preventDefault()
+        options[current].querySelector('.listsLabel')?.click()
+        return
+      }
+      event.preventDefault()
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+        : event.key === 'ArrowDown' ? Math.min(options.length - 1, current + 1)
+          : Math.max(0, current - 1)
+      options[next]?.focus()
+    }
+
     const handleMenuClick = (action) => {
       if (rightClickItemIndex.value < -2) return
       let index = rightClickItemIndex.value
@@ -239,7 +273,7 @@ export default {
       menuClick(action, index)
     }
 
-    const { isModDown } = useDarg({ dom_lists_list, handleMenuClick, handleSaveListName })
+    const { isModDown } = useDarg({ dom_lists_list, handleMenuClick, handleSaveListName, canDrag: () => !listSearch.value && !isShowNewList.value })
 
 
     watch(() => props.listId, (listId) => {
@@ -266,6 +300,9 @@ export default {
 
     return {
       sourceLabels,
+      listSearch,
+      filteredUserLists,
+      handleListKeydown,
       rightClickItemIndex,
       defaultList,
       loveList,
@@ -301,10 +338,37 @@ export default {
 <style lang="less" module>
 @import '@renderer/assets/styles/layout.less';
 
+.listSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 10px;
+  margin: 8px 0 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  background: var(--ui-hover);
+  color: var(--ui-muted);
+  svg { width: 15px; height: 15px; flex: none; fill: currentColor; }
+  input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--ui-text); font: inherit; font-size: 12px; }
+  button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+}
+.sectionHeading {
+  list-style: none;
+  padding: 8px 10px 5px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.listsItem[role='option']:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
 @lists-item-height: 36px;
 .lists {
   flex: none;
-  width: 16%;
+  width: clamp(180px, 20%, 260px);
   min-width: 0;
   overflow: hidden; // 任何超宽内容都裁剪在侧栏内, 不侵入右侧内容区
   display: flex;

@@ -60,51 +60,22 @@ export const mergeSetting = (originSetting: LX.AppSetting, targetSetting?: Parti
   updatedSettingKeys: Array<keyof LX.AppSetting>
   updatedSetting: Partial<LX.AppSetting>
 } => {
-  let originSettingCopy: LX.AppSetting = { ...originSetting }
-  // const defaultVersion = targetSettingCopy.version
+  const originSettingCopy: LX.AppSetting = { ...originSetting }
   const updatedSettingKeys: Array<keyof LX.AppSetting> = []
   const updatedSetting: Partial<LX.AppSetting> = {}
 
-  if (targetSetting) {
-    const originSettingKeys = Object.keys(originSettingCopy)
-    const targetSettingKeys = Object.keys(targetSetting)
-
-    if (originSettingKeys.length > targetSettingKeys.length) {
-      for (const key of targetSettingKeys as Array<keyof LX.AppSetting>) {
-        const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
-        // if (checkPrimitiveType(value)) {
-        if (!isPrimitive || targetValue == originSettingCopy[key] || originSettingCopy[key] === undefined) continue
-        updatedSettingKeys.push(key)
-        updatedSetting[key] = targetValue
-        // @ts-expect-error
-        originSettingCopy[key] = targetValue
-        // } else {
-        //   if (!isPrimitive && currentValue != undefined) handleMergeSetting(value, currentValue)
-        // }
-      }
-    } else {
-      for (const key of originSettingKeys as Array<keyof LX.AppSetting>) {
-        const targetValue: any = targetSetting[key]
-        const isPrimitive = checkPrimitiveType(targetValue)
-        // if (checkPrimitiveType(value)) {
-        if (!isPrimitive || targetValue == originSettingCopy[key]) continue
-        updatedSettingKeys.push(key)
-        updatedSetting[key] = targetValue
-        // @ts-expect-error
-        originSettingCopy[key] = targetValue
-        // } else {
-        //   if (!isPrimitive && currentValue != undefined) handleMergeSetting(value, currentValue)
-        // }
-      }
-    }
+  // Always iterate the incoming delta. Iterating whichever object happens to
+  // have fewer keys drops valid updates when the two snapshots differ.
+  for (const key of Object.keys(targetSetting ?? {}) as Array<keyof LX.AppSetting>) {
+    const targetValue: any = targetSetting![key]
+    if (!checkPrimitiveType(targetValue) || targetValue === originSettingCopy[key]) continue
+    updatedSettingKeys.push(key)
+    updatedSetting[key] = targetValue
+    // @ts-expect-error keyed AppSetting assignment
+    originSettingCopy[key] = targetValue
   }
 
-  return {
-    setting: originSettingCopy,
-    updatedSettingKeys,
-    updatedSetting,
-  }
+  return { setting: originSettingCopy, updatedSettingKeys, updatedSetting }
 }
 
 const applyInitSetting = (setting: LX.AppSetting) => {
@@ -113,22 +84,33 @@ const applyInitSetting = (setting: LX.AppSetting) => {
   }
 }
 
-export const updateSetting = (setting?: Partial<LX.AppSetting>, isInit: boolean = false) => {
+export const updateSetting = (setting?: Partial<LX.AppSetting>, isInit: boolean = false, initRevision?: number) => {
   const electronStore_config = getStore(STORE_NAMES.APP_SETTINGS)
 
   let originSetting: LX.AppSetting
+  let incomingSetting = setting
   if (isInit) {
     setting &&= migrateSetting(setting)
-    applyInitSetting(setting as LX.AppSetting)
-    originSetting = { ...defaultSetting }
-  } else originSetting = global.lx.appSetting
+    // Read the persisted snapshot at commit time. initSetting may have awaited
+    // a legacy migration; a renderer update can be written during that await.
+    // Never replay that earlier snapshot over the newer committed settings.
+    const persisted = electronStore_config.get('setting') as LX.AppSetting | undefined
+    const currentRevision = Number(electronStore_config.get('revision') ?? 0)
+    const hasConcurrentWrite = initRevision != null && currentRevision !== initRevision
+    originSetting = persisted ? { ...defaultSetting, ...persisted } : { ...defaultSetting }
+    incomingSetting = persisted != null || hasConcurrentWrite ? undefined : setting
+    applyInitSetting(originSetting)
+  } else {
+    // The store is the single writer's source of truth; global.lx may be a
+    // stale renderer snapshot when multiple windows update concurrently.
+    originSetting = (electronStore_config.get('setting') as LX.AppSetting | undefined) ?? global.lx.appSetting
+  }
 
-  const result = mergeSetting(originSetting, setting)
-
+  const result = mergeSetting(originSetting, incomingSetting)
   result.setting.version = defaultSetting.version
-
-  electronStore_config.override({ version: result.setting.version, setting: result.setting })
-  return result
+  const revision = Number(electronStore_config.get('revision') ?? 0) + 1
+  electronStore_config.override({ version: result.setting.version, revision, setting: result.setting })
+  return { ...result, revision }
 }
 
 /**
@@ -137,6 +119,7 @@ export const updateSetting = (setting?: Partial<LX.AppSetting>, isInit: boolean 
 export const initSetting = async() => {
   const electronStore_config = getStore(STORE_NAMES.APP_SETTINGS)
 
+  const revisionAtStart = Number(electronStore_config.get('revision') ?? 0)
   let setting = electronStore_config.get('setting') as LX.AppSetting | undefined
 
   // migrate setting
@@ -148,7 +131,7 @@ export const initSetting = async() => {
   }
 
   // console.log(setting)
-  return updateSetting(setting, true)
+  return updateSetting(setting, true, revisionAtStart)
 }
 
 /**

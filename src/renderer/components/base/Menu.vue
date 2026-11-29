@@ -2,10 +2,9 @@
   <teleport to="#root">
     <ul ref="dom_menu" :class="$style.list" :style="menuStyles" role="menu" :aria-hidden="!modelValue" :inert="!modelValue" @keydown="handleKeydown">
       <li
-        v-for="item in menus"
-        v-show="!item.hide && (item.action == 'download' ? appSetting['download.enable'] : true)"
+        v-for="item in visibleMenus"
         :key="item.action"
-        :data-index="menus.indexOf(item)"
+        :data-action="item.action"
         :class="$style.listItem"
         role="menuitem"
         tabindex="0"
@@ -21,7 +20,7 @@
 </template>
 
 <script>
-import { computed } from '@common/utils/vueTools'
+import { computed, watch } from '@common/utils/vueTools'
 import useMenuLocation from '@renderer/utils/compositions/useMenuLocation'
 
 import { appSetting } from '@renderer/store/setting'
@@ -51,12 +50,20 @@ export default {
   },
   emits: ['update:modelValue', 'menu-click'],
   setup(props, { emit }) {
+    let previousFocus = null
+    const visibleMenus = computed(() => props.menus.filter(item => !item.hide && (item.action !== 'download' || appSetting['download.enable'])))
     const visible = computed(() => props.modelValue)
     const location = computed(() => props.xy)
 
+    const menuClick = (item) => {
+      if (item?.disabled) return
+      emit('menu-click', item)
+    }
     const onHide = () => {
       emit('update:modelValue', false)
       menuClick(null)
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+      previousFocus = null
     }
 
     const { dom_menu, menuStyles } = useMenuLocation({
@@ -65,27 +72,34 @@ export default {
       onHide,
     })
 
-    const menuClick = (item) => {
-      if (item?.disabled) return
-      emit('menu-click', item)
-    }
+    watch(visible, shown => {
+      if (!shown) return
+      previousFocus = document.activeElement
+      void Promise.resolve().then(() => dom_menu.value?.querySelector('[role="menuitem"]')?.focus())
+    })
+
     const handleKeydown = (event) => {
-      const items = [...dom_menu.value.querySelectorAll('[role="menuitem"]')]
-      const current = items.indexOf(document.activeElement)
+      const items = [...(dom_menu.value?.querySelectorAll('[role="menuitem"]') ?? [])]
+        .filter(item => !item.hasAttribute('disabled') && item.getClientRects().length)
       if (event.key === 'Escape') { event.preventDefault(); onHide(); return }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter' && event.key !== ' ') return
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return
       event.preventDefault()
+      const current = items.indexOf(document.activeElement)
       if (event.key === 'Enter' || event.key === ' ') {
-        if (items[current]) menuClick(menus[items[current].dataset.index])
+        if (items[current]) menuClick(visibleMenus.value.find(item => item.action === items[current].dataset.action))
         return
       }
-      const next = event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length : (current - 1 + items.length) % items.length
+      if (!items.length) return
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+        : event.key === 'ArrowDown' ? (current + 1 + items.length) % items.length
+          : (current - 1 + items.length) % items.length
       items[next]?.focus()
     }
 
     return {
       dom_menu,
       menuStyles,
+      visibleMenus,
       menuClick,
       handleKeydown,
       appSetting,

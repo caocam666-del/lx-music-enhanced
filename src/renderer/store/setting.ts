@@ -20,10 +20,31 @@ export const mergeSetting = (newSetting: Partial<LX.AppSetting>) => {
   }
 }
 
-export const updateSetting = window.lxData.updateSetting = (setting: Partial<LX.AppSetting>) => {
-  // console.warn(setting)
-  void saveSetting(setting)
+const localSettingRevision = new Map<string, number>()
+export const updateSetting = (setting: Partial<LX.AppSetting>): void => {
+  // Optimistic updates keep controls responsive; per-key revisions prevent a
+  // rejected older write from reverting a newer edit of the same setting.
+  const previous: Partial<LX.AppSetting> = {}
+  const revisions = new Map<string, number>()
+  for (const [key, value] of Object.entries(setting)) {
+    // @ts-expect-error keyed AppSetting access
+    previous[key] = appSetting[key]
+    const revision = (localSettingRevision.get(key) ?? 0) + 1
+    localSettingRevision.set(key, revision)
+    revisions.set(key, revision)
+    // @ts-expect-error keyed AppSetting assignment
+    appSetting[key] = value
+  }
+  void saveSetting(setting).catch((error) => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (localSettingRevision.get(key) !== revisions.get(key)) continue
+      // @ts-expect-error keyed AppSetting assignment
+      appSetting[key] = value
+    }
+    console.error('[settings] update rejected', error)
+  })
 }
+window.lxData.updateSetting = updateSetting
 
 /**
  * 保存是否同意协议

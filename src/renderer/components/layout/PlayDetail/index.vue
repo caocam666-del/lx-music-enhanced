@@ -5,7 +5,7 @@
 transition(
   :enter-active-class="detailEnterActive" :enter-from-class="detailEnterFrom"
   :leave-active-class="detailLeaveActive" :leave-to-class="detailLeaveTo"
-  @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
+  @before-enter="handleDetailBeforeEnter" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
   .container(v-if="isShowPlayerDetail" :class="{ fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
     DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="appSetting['playDetail.flowMode']")
@@ -17,7 +17,7 @@ transition(
       .left
         // 封面（圆形保留 + 转动 + 换歌过渡）
         .artworkStage
-          .artwork(ref="artworkRef" :class="{ artworkSquare: isSquareArtwork }" class="coverTransition")
+          .artwork(ref="artworkRef" :class="{ [$style.artworkSquare]: isSquareArtwork }" class="coverTransition")
             img.img(
               v-if="musicInfo.pic"
               :src="musicInfo.pic"
@@ -34,15 +34,20 @@ transition(
           .singer.linklike(v-if="musicInfo.singer" :title="$t('player__detail_search_singer')" @click.stop="searchKeyword(musicInfo.singer)") {{ musicInfo.singer }}
           .album.linklike(v-if="musicInfo.album" :title="$t('player__detail_search_album')" @click.stop="searchKeyword(musicInfo.album)") {{ musicInfo.album }}
         .artworkOptions(role="group" :aria-label="$t('setting__play_detail_artwork_mode')")
-          button(type="button" :aria-pressed="isSquareArtwork" @click.stop="setArtworkMode('square')") {{ $t('setting__play_detail_artwork_square') }}
-          button(type="button" :aria-pressed="!isSquareArtwork" @click.stop="setArtworkMode('disc')") {{ $t('setting__play_detail_artwork_disc') }}
+          button.artworkModeToggle(type="button" :title="nextArtworkModeTitle" :aria-label="nextArtworkModeTitle" :aria-pressed="isSquareArtwork" @click.stop="toggleArtworkMode")
+            svg(v-if="isSquareArtwork" viewBox="0 0 24 24" aria-hidden="true")
+              circle(cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2")
+              circle(cx="12" cy="12" r="2.5" fill="currentColor")
+            svg(v-else viewBox="0 0 24 24" aria-hidden="true")
+              rect(x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2")
+
       //- 右栏：歌词/播放列表/评论 三态视图（评论改为视图内嵌，不再 absolute 叠加遮挡歌词）
       transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" mode="out-in")
-        LyricPlayer(v-if="visibled && detailView === 'lyric'" :key="'lyric-' + (musicInfo.id || 'no-music')")
-        detail-playlist(v-else-if="visibled && detailView === 'playlist'" :key="'playlist'")
-        music-comment(v-else-if="visibled && detailView === 'comment'" :key="'comment-' + (musicInfo.id || 'no-music')" class="comment" :show="true" :music-info="playMusicInfo.musicInfo" @close="hideComment")
-    transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut")
-      play-bar(v-if="visibled")
+        LyricPlayer(v-if="detailView === 'lyric'" :key="'lyric-' + (musicInfo.id || 'no-music')")
+        detail-playlist(v-else-if="detailView === 'playlist'" :key="'playlist'")
+        music-comment(v-else-if="detailView === 'comment'" :key="'comment-' + (musicInfo.id || 'no-music')" class="comment" :show="true" :music-info="playMusicInfo.musicInfo" @close="hideComment")
+    //- Keep the fixed-height footer in the layout from the first enter frame.
+    play-bar
 </template>
 
 
@@ -65,6 +70,7 @@ import {
   setShowPlayLrcSelectContentLrc,
 } from '@renderer/store/player/action'
 import { useRouter } from '@common/utils/vueRouter'
+import { useI18n } from '@renderer/plugins/i18n'
 import LyricPlayer from './LyricPlayer.vue'
 import PlayBar from './PlayBar.vue'
 import { detailView as sharedDetailView, toggleDetailView, useDetailCommentViewSync } from './detailViewState'
@@ -92,10 +98,18 @@ export default {
   setup() {
     const visibled = ref(false)
     const isSquareArtwork = computed(() => appSetting['playDetail.artworkMode'] === 'square')
+    const t = useI18n()
     const setArtworkMode = (mode) => {
       appSetting['playDetail.artworkMode'] = mode
+      window.dispatchEvent(new CustomEvent('lx-ui-artwork-mode', { detail: mode }))
       updateSetting({ 'playDetail.artworkMode': mode })
     }
+    const toggleArtworkMode = () => {
+      setArtworkMode(isSquareArtwork.value ? 'disc' : 'square')
+    }
+    const nextArtworkModeTitle = computed(() => isSquareArtwork.value
+      ? t('setting__play_detail_artwork_disc')
+      : t('setting__play_detail_artwork_square'))
     // Luminous Harmonic: 详情页进出过渡类名 — 360ms 入场(上滑+淡入, entrance 曲线) / 220ms 出场
     const detailEnterActive = 'detail-slide-enter-active'
     const detailEnterFrom = 'detail-slide-enter-from'
@@ -276,6 +290,31 @@ export default {
       setShowPlayComment(false)
     }
 
+    const handleDetailBeforeEnter = () => {
+      const source = document.querySelector('#player [class*="picContent"] img')
+      const sourceRect = source?.getBoundingClientRect()
+      const sourceRadius = source ? getComputedStyle(source).borderRadius : '10px'
+      requestAnimationFrame(() => {
+        const target = artworkRef.value
+        if (!target) return
+        const rect = target.getBoundingClientRect()
+        const targetRadius = getComputedStyle(target).borderRadius
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('disableAnimation')
+        if (!sourceRect?.width || !rect.width || reduced || typeof target.animate !== 'function') {
+          target.animate?.([{ opacity: 0.82, transform: 'scale(.97)' }, { opacity: 1, transform: 'scale(1)' }], { duration: reduced ? 1 : 180, easing: 'ease-out' })
+          return
+        }
+        const dx = sourceRect.left + sourceRect.width / 2 - rect.left - rect.width / 2
+        const dy = sourceRect.top + sourceRect.height / 2 - rect.top - rect.height / 2
+        const scale = Math.min(1.15, Math.max(0.12, sourceRect.width / rect.width))
+        const animation = target.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, borderRadius: sourceRadius, opacity: 0.92, offset: 0 },
+          { transform: 'translate(0, 0) scale(1)', borderRadius: targetRadius, opacity: 1, offset: 1 },
+        ], { duration: 420, easing: 'cubic-bezier(.22,.78,.25,1)', fill: 'both' })
+        animation.onfinish = () => { animation.cancel(); target.style.transform = '' }
+      })
+    }
+
     const handleAfterEnter = () => {
       if (isFullscreen.value) registerAutoHideMounse()
       visibled.value = true
@@ -298,6 +337,8 @@ export default {
       appSetting,
       isSquareArtwork,
       setArtworkMode,
+      toggleArtworkMode,
+      nextArtworkModeTitle,
       coverPalette,
       detailStyle,
       detailEnterActive,
@@ -321,6 +362,7 @@ export default {
       handleContextMenu,
       hideComment,
       handleAfterEnter,
+      handleDetailBeforeEnter,
       handleAfterLeave,
       visibled,
       isFullscreen,
@@ -353,12 +395,12 @@ export default {
   pointer-events: none;
 }
 @keyframes detail-slide-in {
-  from { opacity: 0; transform: translateY(4%); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes detail-slide-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(2%); }
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .detail-slide-enter-active,
@@ -443,6 +485,7 @@ export default {
   flex: 0 0 min(42%, 500px);
   justify-content: center;
   min-width: 0;
+  position: relative;
   display: flex;
   flex-flow: column nowrap;
   align-items: center;
@@ -519,20 +562,8 @@ export default {
   min-height: 0;
   padding: 28px 0;
 }
-// Luminous Harmonic: 换歌封面过渡 — 淡入 + 上移 8% + 缩放 0.92→1（500ms，Pure-music 同款）
-.coverTransition {
-  animation: detail-cover-enter 500ms cubic-bezier(.2, .7, .3, 1) both;
-}
-@keyframes detail-cover-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8%) scale(.92);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
+// The artwork is FLIP-animated from the playback-bar thumbnail in the enter hook.
+.coverTransition { will-change: transform; }
 .artwork {
   position: relative;
   // Luminous Harmonic: 干净的旋转封面 — 无留白/无渐变环/无白线圈
@@ -626,29 +657,30 @@ export default {
   .img { animation: none; }
 }
 .artworkOptions {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  padding: 4px;
-  margin-top: 14px;
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 7%, transparent);
+  justify-content: flex-start;
+  z-index: 3;
   button {
-    padding: 7px 12px;
-    border-radius: 8px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
     background: transparent;
-    color: inherit;
+    color: var(--detail-accent-bright, var(--color-font));
     cursor: pointer;
-    font-size: 11px;
-    opacity: .7;
-    transition: background .18s, opacity .18s;
-    &[aria-pressed='true'] {
-      background: color-mix(in srgb, var(--detail-font-bright, var(--color-font)) 15%, transparent);
+    opacity: .85;
+    transition: opacity .18s, transform .18s, filter .18s;
+    svg { width: 100%; height: 100%; display: block; }
+    &:hover {
       opacity: 1;
+      transform: scale(1.18);
+      filter: drop-shadow(0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 65%, transparent));
     }
-    &:hover { opacity: 1; }
+    &:active { transform: scale(1.05); }
     &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   }
 }

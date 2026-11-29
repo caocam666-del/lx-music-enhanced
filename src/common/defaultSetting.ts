@@ -127,6 +127,9 @@ const defaultSetting: LX.AppSetting = {
   'desktopLyric.island.autoWidth': true,
   'desktopLyric.island.width': 320,
   'desktopLyric.island.height': 44,
+  'desktopLyric.island.displayId': null,
+  'desktopLyric.island.offsetX': null,
+  'desktopLyric.island.offsetY': null,
   // 灵动岛默认固定在屏幕顶部中央（用户要求），边距压到最小以「紧贴顶端」
   'desktopLyric.island.dock': 'top',
   'desktopLyric.island.margin': 4,

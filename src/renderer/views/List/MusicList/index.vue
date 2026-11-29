@@ -21,20 +21,20 @@
     </div>
     <!-- Luminous Harmonic: Pure-music 风格歌单列表 — 封面 + 两行文字 + 时长, 无表头 -->
     <div v-show="displayList.length" ref="dom_listContent" :key="listId" :class="[$style.content, $style.contentFade]">
-      <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
-        <template #default="{ item }">
+      <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" :overscan="2" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+        <template #default="{ item, visible }">
           <div
             class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
             @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
           >
-            <div v-lazy-pic="item" :class="$style.cover">
+            <div v-lazy-pic="{ item, visible }" :class="$style.cover">
               <div :class="$style.coverFallback">
                 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="55%" viewBox="0 0 512 512" space="preserve">
                   <use xlink:href="#icon-musicFile" />
                 </svg>
               </div>
               <img
-                v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="lazy" decoding="async"
+                v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                 :class="$style.coverImg" :aria-label="item.name"
                 @error="$event.target.style.display = 'none'"
               >
@@ -64,19 +64,19 @@
         </template>
       </base-virtualized-list>
       <base-virtualized-list v-else ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
-        <template #default="{ item }">
+        <template #default="{ item, visible }">
           <div
             class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) || selectedIndex == getIndex(item) }, { active: playerInfo.isPlayList && playerInfo.playIndex == getIndex(item) }]"
             @click="handleListItemClick($event, getIndex(item))" @contextmenu="handleListItemRightClick($event, getIndex(item))"
           >
-            <div v-lazy-pic="item" :class="$style.cover">
+            <div v-lazy-pic="{ item, visible }" :class="$style.cover">
               <div :class="$style.coverFallback">
                 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="55%" viewBox="0 0 512 512" space="preserve">
                   <use xlink:href="#icon-musicFile" />
                 </svg>
               </div>
               <img
-                v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="lazy" decoding="async"
+                v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                 :class="$style.coverImg" :aria-label="item.name"
                 @error="$event.target.style.display = 'none'"
               >
@@ -132,7 +132,7 @@
 <script>
 /* eslint-disable @typescript-eslint/no-unused-vars -- pug 模板中使用的变量/函数 eslint 无法检测 */
 import { computed, ref } from '@common/utils/vueTools'
-import { loadLazyPic } from '@renderer/utils/lazyPic'
+import { lazyPicDirective } from '@renderer/utils/lazyPic'
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import SearchList from './components/SearchList.vue'
@@ -159,11 +159,8 @@ import { dialog } from '@renderer/plugins/Dialog'
 export default {
   name: 'MusicList',
   directives: {
-    // Luminous Harmonic: kw 等源歌曲入列表时无封面, 行挂载时惰性补取
-    'lazy-pic': {
-      mounted(_el, { value }) { loadLazyPic(value) },
-      updated(_el, { value }) { loadLazyPic(value) },
-    },
+    // Nearby overscan rows preload their covers; visible rows jump the queue.
+    'lazy-pic': lazyPicDirective,
   },
   components: {
     SearchList,

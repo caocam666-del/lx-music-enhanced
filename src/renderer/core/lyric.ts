@@ -360,7 +360,7 @@ export const setLyricMode = (mode: boolean) => {
   lrc.setMode(mode ? 'font' : 'line')
   // 桌面歌词窗口同步逐字/逐行
   sendDesktopLyricInfo({ action: 'set_lyric_mode', data: mode })
-  void updateSetting({ 'desktopLyric.style.isZoomActiveLrc': mode })
+  updateSetting({ 'desktopLyric.style.isZoomActiveLrc': mode })
 }
 
 export const setDisabledAutoPause = (disabledAutoPause: boolean) => {

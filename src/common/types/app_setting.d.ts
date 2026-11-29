@@ -467,6 +467,9 @@ declare global {
        * 灵动岛收起态高度（DIP）
        */
       'desktopLyric.island.height': number
+      'desktopLyric.island.displayId': number | null
+      'desktopLyric.island.offsetX': number | null
+      'desktopLyric.island.offsetY': number | null
 
       /**
        * 灵动岛停靠边：默认 top（屏幕顶部中央）
