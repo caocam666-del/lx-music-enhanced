@@ -3,7 +3,7 @@
     <!-- <transition enter-active-class="animated-fast fadeIn" leave-active-class="animated-fast fadeOut"> -->
     <div :class="$style.list">
       <!-- Luminous Harmonic: 列表内工具行 — 搜索栏 + 定位当前播放歌曲 (与我的列表统一) -->
-      <div v-show="list.length && !noItem" :class="$style.toolbar">
+      <div v-if="!$slots.header" v-show="list.length && !noItem" :class="$style.toolbar">
         <div :class="$style.searchBox">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
             <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
@@ -22,8 +22,29 @@
         </button>
       </div>
       <div :class="$style.content">
-        <div v-show="!noItem && displayList.length" ref="dom_listContent" :class="$style.content">
-          <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="displayList" :overscan="2" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+        <div v-show="$slots.header || (!noItem && displayList.length)" ref="dom_listContent" :class="$style.content">
+          <base-virtualized-list v-if="actionButtonsVisible" ref="listRef" :list="noItem ? [] : displayList" :overscan="2" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+            <template v-if="$slots.header" #header><slot name="header" /></template>
+            <template v-if="$slots.header" #sticky>
+              <div v-show="list.length && !noItem" :class="$style.toolbar">
+                <div :class="$style.searchBox">
+                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                    <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
+                  </svg>
+                  <input v-model="filterKey" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
+                  <button v-show="filterKey" :class="$style.clearBtn" type="button" :aria-label="$t('setting__search_clear')" @click="filterKey = ''">
+                    <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                      <use xlink:href="#icon-close" />
+                    </svg>
+                  </button>
+                </div>
+                <button :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
+                  </svg>
+                </button>
+              </div>
+            </template>
             <template #default="{ item, visible }">
                               <div
                   class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
@@ -67,12 +88,34 @@
                 </div>
             </template>
             <template #footer>
-              <div :class="$style.pagination">
+              <div v-if="$slots.header && (noItem || (!displayList.length && filterKey))" :class="$style.noitem" role="status"><p>{{ noItem || $t('no_item') }}</p></div>
+              <div v-if="!noItem && displayList.length" :class="$style.pagination">
                 <material-pagination :count="total" :limit="limit" :page="page" @btn-click="$emit('togglePage', $event)" />
               </div>
             </template>
           </base-virtualized-list>
-          <base-virtualized-list v-else ref="listRef" :list="displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+          <base-virtualized-list v-else ref="listRef" :list="noItem ? [] : displayList" key-name="id" :item-height="listItemHeight" container-class="scroll" content-class="list" @contextmenu.capture="handleListRightClick">
+            <template v-if="$slots.header" #header><slot name="header" /></template>
+            <template v-if="$slots.header" #sticky>
+              <div v-show="list.length && !noItem" :class="$style.toolbar">
+                <div :class="$style.searchBox">
+                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                    <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
+                  </svg>
+                  <input v-model="filterKey" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
+                  <button v-show="filterKey" :class="$style.clearBtn" type="button" :aria-label="$t('setting__search_clear')" @click="filterKey = ''">
+                    <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                      <use xlink:href="#icon-close" />
+                    </svg>
+                  </button>
+                </div>
+                <button :class="$style.locateBtn" type="button" :disabled="!locateEnabled" :title="$t('list__locate_playing')" :aria-label="$t('list__locate_playing')" @click="locatePlaying">
+                  <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
+                    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
+                  </svg>
+                </button>
+              </div>
+            </template>
             <template #default="{ item, visible }">
                               <div
                   class="list-item" :class="[{ selected: rightClickSelectedIndex == getIndex(item) }, { active: playingId == item.id }]"
@@ -113,13 +156,14 @@
                 </div>
             </template>
             <template #footer>
-              <div :class="$style.pagination">
+              <div v-if="$slots.header && (noItem || (!displayList.length && filterKey))" :class="$style.noitem" role="status"><p>{{ noItem || $t('no_item') }}</p></div>
+              <div v-if="!noItem && displayList.length" :class="$style.pagination">
                 <material-pagination :count="total" :limit="limit" :page="page" @btn-click="$emit('togglePage', $event)" />
               </div>
             </template>
           </base-virtualized-list>
         </div>
-        <div v-show="noItem || (!displayList.length && filterKey)" :class="$style.noitem">
+        <div v-show="!$slots.header && (noItem || (!displayList.length && filterKey))" :class="$style.noitem">
           <p v-text="noItem || $t('no_item')" />
         </div>
       </div>

@@ -64,11 +64,11 @@ const editList = loadTs('src/renderer/views/List/MyList/useEditList.ts', id => {
 const parentSource = fs.readFileSync(files[0], 'utf8')
 const parentScript = parse(parentSource).descriptor.script.content.replace(/^import .*$/gm, '').replace('export default', 'return')
 const document = { activeElement: null }
-const Parent = new Function('getListPrevSelectId', 'MyList', 'MusicList', 'document', parentScript)(async () => 'saved', {}, {}, document)
+const Parent = new Function('getListPrevSelectId', 'MyList', 'MusicList', 'document', 'requestAnimationFrame', 'cancelAnimationFrame', parentScript)(async () => 'saved', {}, {}, document, fn => { fn(); return 1 }, () => {})
 let focused = ''
 const first = { disabled: false, getClientRects: () => [1], focus() { focused = 'first' } }
 const last = { disabled: false, getClientRects: () => [1], focus() { focused = 'last' } }
-const ctx = { isNarrow: true, drawerOpen: false, $refs: { navigationPanel: { querySelector: () => first, querySelectorAll: () => [first, last] }, drawerTrigger: { focus() { focused = 'trigger' } } }, $nextTick: fn => fn() }
+const ctx = { isNarrow: true, drawerOpen: false, $refs: { navigationPanel: { getBoundingClientRect: () => ({}), querySelector: () => first, querySelectorAll: () => [first, last] }, drawerTrigger: { focus() { focused = 'trigger' } } }, $nextTick: fn => fn() }
 for (const [name, method] of Object.entries(Parent.methods)) ctx[name] = method.bind(ctx)
 ctx.openDrawer(); assert.equal(ctx.drawerOpen, true); assert.equal(focused, 'first')
 document.activeElement = last; let prevented = false; ctx.handleDrawerKeydown({ key: 'Tab', shiftKey: false, preventDefault() { prevented = true } }); assert.ok(prevented); assert.equal(focused, 'first')

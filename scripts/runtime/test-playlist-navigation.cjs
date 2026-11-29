@@ -4,6 +4,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 ;(async () => {
   const c = await connect()
   try {
+    await c.evaluate(`document.activeElement?.blur()`)
+    await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await sleep(300)
     await c.evaluate(`document.querySelector('[class*="Detail-index__backButton"]')?.click()`)
     await sleep(300)
     await c.evaluate(`location.hash = '#/songList/list?source=kw'`)

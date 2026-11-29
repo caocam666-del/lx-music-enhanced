@@ -38,7 +38,7 @@ export default {
     return { path: '/list', query: { ...to.query, id, updated: true } }
   },
   beforeRouteLeave() { this.$refs.musicList?.saveListPosition() },
-  data() { return { listId: null, drawerOpen: false, isNarrow: false, mediaQuery: null, mediaListener: null } },
+  data() { return { listId: null, drawerOpen: false, isNarrow: false, mediaQuery: null, mediaListener: null, drawerFocusFrame: 0 } },
   created() { this.listId = this.$route.query.id },
   mounted() {
     this.mediaQuery = window.matchMedia('(max-width: 1050px)')
@@ -46,13 +46,24 @@ export default {
     this.mediaListener()
     this.mediaQuery.addEventListener('change', this.mediaListener)
   },
-  beforeUnmount() { this.mediaQuery?.removeEventListener('change', this.mediaListener) },
+  beforeUnmount() { this.mediaQuery?.removeEventListener('change', this.mediaListener); cancelAnimationFrame(this.drawerFocusFrame) },
   methods: {
     openDrawer() {
       this.drawerOpen = true
-      this.$nextTick(() => { this.$refs.navigationPanel?.querySelector('button, input, [tabindex="0"]')?.focus() })
+      this.$nextTick(() => {
+        cancelAnimationFrame(this.drawerFocusFrame)
+        this.drawerFocusFrame = requestAnimationFrame(() => {
+          if (!this.drawerOpen) return
+          const panel = this.$refs.navigationPanel
+          // Wait until visibility/inert styles have been painted. Focusing in
+          // nextTick alone can leave focus on the trigger during CSS entry.
+          panel?.getBoundingClientRect()
+          panel?.querySelector('button, input, [tabindex="0"]')?.focus({ preventScroll: true })
+        })
+      })
     },
     closeDrawer() {
+      cancelAnimationFrame(this.drawerFocusFrame)
       const restore = this.isNarrow && this.drawerOpen
       this.drawerOpen = false
       if (restore) this.$nextTick(() => { this.$refs.drawerTrigger?.focus({ preventScroll: true }) })

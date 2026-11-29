@@ -20,6 +20,10 @@ export default () => {
       setTimeout(() => {
         if (listRef.value) listRef.value.scrollToTop()
       })
+    }).catch((error: unknown) => {
+      // Store has already exposed an error state while retaining the header.
+      // Do not turn a normal source/network failure into an unhandled route error.
+      console.warn('[playlist] detail load failed', error)
     })
   }
 

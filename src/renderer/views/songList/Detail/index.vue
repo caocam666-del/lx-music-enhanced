@@ -1,34 +1,37 @@
 <template>
   <div :class="$style.container">
-    <div :class="$style.topline"><button type="button" :class="$style.backButton" @click="handleBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg>{{ $t('back') }}</button></div>
-    <section :class="$style.hero" :aria-label="listDetailInfo.info.name || $t('song_list')">
-      <div :class="$style.artwork">
-        <svg v-if="!heroCover || coverFailed" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" /></svg>
-        <img v-else :key="heroCover" :src="heroCover" alt="" decoding="async" @error="coverFailed = true">
-      </div>
-      <div :class="$style.heroInfo">
-        <p :class="$style.eyebrow">{{ $t('song_list') }}<span>{{ sourceNames[listDetailInfo.source] || listDetailInfo.source }}</span></p>
-        <h1 :title="listDetailInfo.info.name">{{ listDetailInfo.info.name || $t('song_list') }}</h1>
-        <div :class="$style.metadata">
-          <span v-if="listDetailInfo.info.author" :class="$style.author">{{ listDetailInfo.info.author }}</span>
-          <span v-if="listDetailInfo.total"><svg-icon name="music" />{{ listDetailInfo.total }}</span>
-          <span v-if="listDetailInfo.info.play_count"><svg-icon name="headphones" />{{ listDetailInfo.info.play_count }}</span>
-        </div>
-        <p v-if="listDetailInfo.info.desc || listDetailInfo.desc" :class="$style.description" :title="listDetailInfo.info.desc || listDetailInfo.desc">{{ listDetailInfo.info.desc || listDetailInfo.desc }}</p>
-        <div :class="$style.actions">
-          <button type="button" :class="[$style.action, $style.primary]" :disabled="!!listDetailInfo.noItemLabel || !!busyAction" @click="handleHeroAction('play')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z" /></svg>{{ $t('list__play') }}</button>
-          <button type="button" :class="$style.action" :disabled="!!listDetailInfo.noItemLabel || !!busyAction" @click="handleHeroAction('collect')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.6 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.6 12 20 12 20Z" /></svg>{{ $t('list__collect') }}</button>
-          <span v-if="busyAction" :class="$style.busy" role="status">{{ $t('list__loading') }}</span>
-        </div>
-      </div>
-    </section>
-    <p v-if="actionError" :class="$style.actionError" role="status">{{ actionError }}</p>
     <div :class="$style.list">
       <material-online-list
         ref="listRef" :page="listDetailInfo.page" :limit="listDetailInfo.limit" :total="listDetailInfo.total"
         :list="listDetailInfo.list" :no-item="listDetailInfo.noItemLabel"
         @play-list="handlePlayList" @toggle-page="togglePage"
-      />
+      >
+        <template #header>
+          <div :class="$style.topline"><button type="button" :class="$style.backButton" @click="handleBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg>{{ $t('back') }}</button></div>
+          <section :class="$style.hero" :aria-label="listDetailInfo.info.name || $t('song_list')">
+            <div :class="$style.artwork">
+              <svg v-if="!heroCover || coverFailed" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" /></svg>
+              <img v-else :key="heroCover" :src="heroCover" alt="" decoding="async" @error="coverFailed = true">
+            </div>
+            <div :class="$style.heroInfo">
+              <p :class="$style.eyebrow">{{ $t('song_list') }}<span>{{ sourceNames[listDetailInfo.source] || listDetailInfo.source }}</span></p>
+              <h1 :title="listDetailInfo.info.name">{{ listDetailInfo.info.name || $t('song_list') }}</h1>
+              <div :class="$style.metadata">
+                <span v-if="listDetailInfo.info.author" :class="$style.author">{{ listDetailInfo.info.author }}</span>
+                <span v-if="listDetailInfo.total"><svg-icon name="music" />{{ listDetailInfo.total }}</span>
+                <span v-if="listDetailInfo.info.play_count"><svg-icon name="headphones" />{{ listDetailInfo.info.play_count }}</span>
+              </div>
+              <p v-if="listDetailInfo.info.desc || listDetailInfo.desc" :class="$style.description" :title="listDetailInfo.info.desc || listDetailInfo.desc">{{ listDetailInfo.info.desc || listDetailInfo.desc }}</p>
+              <div :class="$style.actions">
+                <button type="button" :class="[$style.action, $style.primary]" :disabled="!!listDetailInfo.noItemLabel || !!busyAction" @click="handleHeroAction('play')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z" /></svg>{{ $t('list__play') }}</button>
+                <button type="button" :class="$style.action" :disabled="!!listDetailInfo.noItemLabel || !!busyAction" @click="handleHeroAction('collect')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 14.6 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 14.6 12 20 12 20Z" /></svg>{{ $t('list__collect') }}</button>
+                <span v-if="busyAction" :class="$style.busy" role="status">{{ $t('list__loading') }}</span>
+              </div>
+            </div>
+          </section>
+          <p v-if="actionError" :class="$style.actionError" role="status">{{ actionError }}</p>
+        </template>
+      </material-online-list>
     </div>
   </div>
 </template>

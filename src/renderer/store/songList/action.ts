@@ -114,6 +114,7 @@ export const getAndSetList = async(source: LX.OnlineSource, tabId: string, sortI
     if (key != listInfo.key) return
     setList(result, tabId, sortId, page)
   }).catch((error: any) => {
+    if (key != listInfo.key) return
     clearList()
     listInfo.noItemLabel = window.i18n.t('list__load_failed')
     console.log(error)
@@ -189,6 +190,17 @@ export const getAndSetListDetail = async(id: string, source: LX.OnlineSource, pa
 
   if (!isRefresh && listDetailInfo.key == key && listDetailInfo.list.length) return
 
+  if (listDetailInfo.id !== id || listDetailInfo.source !== source) {
+    listDetailInfo.list = []
+    listDetailInfo.total = 0
+    listDetailInfo.id = id
+    listDetailInfo.source = source
+    listDetailInfo.page = page
+    listDetailInfo.desc = null
+    listDetailInfo.info = selectListInfo.id === id && selectListInfo.source === source
+      ? { name: selectListInfo.name, img: selectListInfo.img, author: selectListInfo.author, desc: selectListInfo.desc ?? undefined, play_count: selectListInfo.play_count }
+      : {}
+  }
   listDetailInfo.key = key
   listDetailInfo.noItemLabel = window.i18n.t('list__loading')
 
@@ -196,7 +208,11 @@ export const getAndSetListDetail = async(id: string, source: LX.OnlineSource, pa
     if (key != listDetailInfo.key) return
     setListDetail(result, id, page)
   }).catch((error: any) => {
-    clearListDetail()
+    if (key != listDetailInfo.key) return
+    // Keep the selected identity/header and return control on failures. A late
+    // rejection from a previously opened playlist must never clear the new one.
+    listDetailInfo.list = []
+    listDetailInfo.total = 0
     listDetailInfo.noItemLabel = window.i18n.t('list__load_failed')
     console.log(error)
     throw error

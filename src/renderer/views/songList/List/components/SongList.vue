@@ -50,6 +50,7 @@ import { ref, reactive, onBeforeUnmount } from '@common/utils/vueTools'
 import type { ListInfo, ListInfoItem } from '@renderer/store/songList/state'
 import { useRoute, useRouter } from '@common/utils/vueRouter'
 import { playSongListDetail } from '../../Detail/action'
+import { setSelectListInfo } from '@renderer/store/songList/action'
 
 const props = withDefaults(defineProps<{
   listInfo: ListInfo
@@ -66,6 +67,7 @@ onBeforeUnmount(() => { mounted = false })
 const emit = defineEmits(['toggle-page'])
 const togglePage = (page: number) => { emit('toggle-page', page) }
 const toDetail = (info: ListInfoItem) => {
+  setSelectListInfo(info)
   void router.push({
     path: '/songList/detail',
     query: { source: info.source, id: info.id, picUrl: info.img, fromName: route.name as string },

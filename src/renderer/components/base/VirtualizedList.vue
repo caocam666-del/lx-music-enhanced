@@ -6,6 +6,8 @@
     tabindex="0"
     style="outline: none; height: 100%; overflow-y: auto; position: relative; display: block; contain: strict;"
   >
+    <div v-if="$slots.header" ref="dom_header" data-virtual-header style="display: flow-root;"><slot name="header" /></div>
+    <div v-if="$slots.sticky" ref="dom_sticky" data-virtual-sticky style="position: sticky; top: 0; z-index: 4; display: flow-root; background: var(--color-content-background);"><slot name="sticky" /></div>
     <component :is="contentEl" :class="contentClass" :style="contentStyle">
       <div v-for="item in views" :key="item.key" :class="item.cls" :style="item.style" @animationend="handleRowAnimationEnd(item, $event)">
         <slot name="default" v-bind="{ item: item.item, index: item.index, visible: item.visible }" />
@@ -65,7 +67,7 @@ const handleScroll = (element, to, duration = 300, callback = () => {}, onCancel
 
   let currentTime = 0
   let val
-  let cancelCallback
+  let cancelCallback = () => {}
 
   const animateScroll = () => {
     currentTime += increment
@@ -88,7 +90,7 @@ const handleScroll = (element, to, duration = 300, callback = () => {}, onCancel
   }
   animateScroll()
   return (callback) => {
-    cancelCallback = callback
+    cancelCallback = callback ?? (() => {})
     cancel = true
   }
 }
@@ -134,6 +136,10 @@ export default {
   setup(props, { emit }) {
     const views = ref([])
     const dom_scrollContainer = ref(null)
+    const dom_header = ref(null)
+    const dom_sticky = ref(null)
+    let renderFrame = 0
+    let disposed = false
     let isListScrolling = false
     const isListScrollingRef = ref(false)
     let startIndex = -1
@@ -191,11 +197,15 @@ export default {
     let sizeObserver = null
     const updateView = (currentScrollTop = dom_scrollContainer.value?.scrollTop) => {
       // 卸载后排队的 nextTick/rAF 仍可能触发, 此时滚动容器已为 null, 跳过即可
-      if (currentScrollTop == null || !dom_scrollContainer.value) return
+      if (disposed || currentScrollTop == null || !dom_scrollContainer.value) return
       const itemHeight = props.itemHeight
-      const currentStartIndex = Math.floor(currentScrollTop / itemHeight)
+      const headerHeight = dom_header.value?.offsetHeight ?? 0
+      const stickyHeight = dom_sticky.value?.offsetHeight ?? 0
       const scrollContainerHeight = dom_scrollContainer.value.clientHeight
-      const currentEndIndex = currentStartIndex + Math.ceil(scrollContainerHeight / itemHeight)
+      // The sticky toolbar remains visible, but the header is ordinary scroll content.
+      // Translate the viewport into row-space so header height never skips songs.
+      const currentStartIndex = Math.max(0, Math.floor((currentScrollTop - headerHeight) / itemHeight))
+      const currentEndIndex = Math.max(currentStartIndex, Math.ceil((currentScrollTop + scrollContainerHeight - headerHeight - stickyHeight) / itemHeight))
       const overscanRows = Math.ceil(scrollContainerHeight / itemHeight * Math.max(0, props.overscan))
       const nextRenderStart = Math.max(0, currentStartIndex - overscanRows)
       const nextRenderEnd = Math.min(props.list.length, currentEndIndex + 1 + overscanRows)
@@ -206,7 +216,9 @@ export default {
       const unchanged = continuous && currentScrollTop == scrollTop &&
         nextRenderStart >= renderStart && nextRenderEnd <= renderEnd && visibleEnd <= endIndex
       if (!unchanged) {
-        requestAnimationFrame(() => {
+        cancelAnimationFrame(renderFrame)
+        renderFrame = requestAnimationFrame(() => {
+          if (disposed) return
           views.value = createList(nextRenderStart, nextRenderEnd, currentStartIndex, visibleEnd)
         })
         renderStart = nextRenderStart
@@ -266,7 +278,7 @@ export default {
     }
 
     const scrollToIndex = (index, offset = 0, animate = false, onScrollEnd) => {
-      scrollTo(Math.max(index * props.itemHeight + offset, 0), animate, onScrollEnd)
+      scrollTo(Math.max((dom_header.value?.offsetHeight ?? 0) + index * props.itemHeight + offset, 0), animate, onScrollEnd)
     }
 
     const getScrollTop = () => {
@@ -280,6 +292,7 @@ export default {
     const contentStyle = computed(() => {
       const style = {
         display: 'block',
+        position: 'relative',
         height: props.list.length * props.itemHeight + 'px',
       }
       if (isListScrollingRef.value) style['pointer-events'] = 'none'
@@ -333,9 +346,13 @@ export default {
       if (typeof ResizeObserver !== 'undefined' && dom_scrollContainer.value) {
         sizeObserver = new ResizeObserver(() => { updateView() })
         sizeObserver.observe(dom_scrollContainer.value)
+        if (dom_header.value) sizeObserver.observe(dom_header.value)
+        if (dom_sticky.value) sizeObserver.observe(dom_sticky.value)
       }
     })
     onBeforeUnmount(() => {
+      disposed = true
+      cancelAnimationFrame(renderFrame)
       dom_scrollContainer.value.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', handleResize)
       if (cancelScroll) cancelScroll()
@@ -345,6 +362,8 @@ export default {
     return {
       views,
       dom_scrollContainer,
+      dom_header,
+      dom_sticky,
       contentStyle,
       scrollTo,
       scrollToIndex,
