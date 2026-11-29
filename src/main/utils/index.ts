@@ -90,16 +90,15 @@ export const updateSetting = (setting?: Partial<LX.AppSetting>, isInit: boolean 
   let originSetting: LX.AppSetting
   let incomingSetting = setting
   if (isInit) {
-    setting &&= migrateSetting(setting)
-    // Read the persisted snapshot at commit time. initSetting may have awaited
-    // a legacy migration; a renderer update can be written during that await.
-    // Never replay that earlier snapshot over the newer committed settings.
+    // Migrate the latest committed snapshot, not an earlier pre-await copy.
+    // Previously a persisted snapshot made incomingSetting undefined, silently
+    // discarding every migration result on ordinary startup.
     const persisted = electronStore_config.get('setting') as LX.AppSetting | undefined
     const currentRevision = Number(electronStore_config.get('revision') ?? 0)
     const hasConcurrentWrite = initRevision != null && currentRevision !== initRevision
-    originSetting = persisted ? { ...defaultSetting, ...persisted } : { ...defaultSetting }
-    incomingSetting = persisted != null || hasConcurrentWrite ? undefined : setting
-    applyInitSetting(originSetting)
+    const latest = persisted ?? (hasConcurrentWrite ? undefined : setting)
+    originSetting = { ...defaultSetting }
+    incomingSetting = latest ? migrateSetting(latest) : undefined
   } else {
     // The store is the single writer's source of truth; global.lx may be a
     // stale renderer snapshot when multiple windows update concurrently.
@@ -107,6 +106,7 @@ export const updateSetting = (setting?: Partial<LX.AppSetting>, isInit: boolean 
   }
 
   const result = mergeSetting(originSetting, incomingSetting)
+  if (isInit) applyInitSetting(result.setting)
   result.setting.version = defaultSetting.version
   const revision = Number(electronStore_config.get('revision') ?? 0) + 1
   electronStore_config.override({ version: result.setting.version, revision, setting: result.setting })
