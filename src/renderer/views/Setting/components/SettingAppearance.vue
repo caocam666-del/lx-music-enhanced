@@ -99,6 +99,13 @@ dd
           button(v-if="wallpaper" style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="clearWallpaper") 清除
 
 dd
+  h3#basic_playbar_color_source {{ $t('setting__playbar_color_source') }}
+  div
+    base-checkbox.gap-left(id="setting_playbar_color_theme" name="setting_playbar_color_source" need :model-value="appSetting['common.playBarColorSource']" value="theme" :label="$t('setting__playbar_color_theme')" @update:model-value="updateSetting({'common.playBarColorSource': $event})")
+    base-checkbox.gap-left(id="setting_playbar_color_cover" name="setting_playbar_color_source" need :model-value="appSetting['common.playBarColorSource']" value="cover" :label="$t('setting__playbar_color_cover')" @update:model-value="updateSetting({'common.playBarColorSource': $event})")
+    p.p {{ $t('setting__playbar_color_tip') }}
+
+dd
   h3#basic_playbar_progress_style {{ $t('setting__basic_playbar_progress_style') }}
   div
     base-checkbox.gap-left(

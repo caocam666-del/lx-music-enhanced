@@ -6,6 +6,7 @@
 import { ref, watch, onMounted, onBeforeUnmount } from '@common/utils/vueTools'
 import { getAnalyser } from '@renderer/plugins/player'
 import { parseRgbTriple } from '@renderer/utils/detailAccent'
+import { getFlowFields, liftFieldColor, measureBands, smoothLevel } from './flowField'
 
 const props = defineProps({
   cover: { type: String, default: '' },
@@ -29,16 +30,22 @@ let phase = 0
 let lastTime = 0
 let lastDraw = 0
 let energy = 0
+let bass = 0
+let body = 0
+let disposed = false
 let bins = null
 let analyser = null
 let observer
+let visibilityObserver
+let inViewport = true
 let preferenceObserver
 let reduced = false
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
 const rgb = (c, alpha = 1) => `rgba(${c.map(v => Math.round(v)).join(',')},${alpha})`
 const motionDisabled = () => reduced || document.documentElement.classList.contains('disableAnimation')
-const canAnimate = () => props.playing && props.mode !== 'static' && !document.hidden && !motionDisabled()
+const isRhythm = () => props.mode === 'rhythm' || props.mode === 'pulse'
+const canAnimate = () => props.playing && props.mode !== 'static' && !document.hidden && inViewport && !motionDisabled()
 
 // The color field is rendered at a bounded resolution. Blurring the cover happens
 // only on image load; no full-window CSS filters or per-frame image decoding.
@@ -88,32 +95,40 @@ const draw = (now) => {
   const ctx = el?.getContext('2d', { alpha: false })
   if (!ctx) return
   const { width: w, height: h } = el
-  const progress = motionDisabled() ? 1 : Math.min(1, (now - colorChangedAt) / 1200)
+  const immediate = props.mode === 'static' || motionDisabled() || !props.playing
+  const progress = immediate ? 1 : Math.min(1, (now - colorChangedAt) / 1200)
   const t = progress * progress * (3 - 2 * progress)
   colors = targetColors.map((c, i) => mix(fromColors[i], c, t))
-  // A colored base keeps dark covers vivid without globally flashing brightness.
+  const fieldColors = colors.map(liftFieldColor)
+  // Keep the actual cover hues in a luminous field rather than stacking four
+  // translucent dark gradients over near-black. Local highlights move through
+  // the field; the whole canvas never flashes to a different exposure.
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
-  ctx.fillStyle = rgb(mix([18, 22, 30], colors[0], 0.18))
+  ctx.fillStyle = rgb(mix([26, 30, 44], fieldColors[0], 0.55))
   ctx.fillRect(0, 0, w, h)
-  const scale = 1 + energy * 0.08
-  const fields = [
-    [0.20 + Math.sin(phase * 0.17) * 0.25, 0.30 + Math.cos(phase * 0.13) * 0.24, 0.86, 0.76],
-    [0.80 + Math.cos(phase * 0.12) * 0.22, 0.65 + Math.sin(phase * 0.15) * 0.27, 0.82, 0.64],
-    [0.55 + Math.sin(phase * 0.10 + 2) * 0.32, 0.14 + Math.cos(phase * 0.16) * 0.28, 0.72, 0.54],
-    [0.30 + Math.cos(phase * 0.14 + 3) * 0.28, 0.85 + Math.sin(phase * 0.11) * 0.20, 0.65, 0.40],
-  ]
-  fields.forEach(([x, y, radius, alpha], i) => {
-    const field = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, Math.max(w, h) * radius * scale)
-    // Interpolate toward the source color instead of multiplying RGB to black.
-    const color = mix([20, 24, 32], colors[i], 0.72)
-    field.addColorStop(0, rgb(color, alpha))
-    field.addColorStop(0.48, rgb(color, alpha * 0.58))
+  const fields = getFlowFields(phase, bass, energy)
+  fields.forEach(({ x, y, radius, alpha, highlight }, i) => {
+    const color = fieldColors[i % fieldColors.length]
+    const field = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, Math.max(w, h) * radius)
+    field.addColorStop(0, rgb(mix(color, [235, 240, 255], highlight), alpha))
+    field.addColorStop(0.42, rgb(color, alpha * 0.76))
     field.addColorStop(1, rgb(color, 0))
     ctx.fillStyle = field
     ctx.fillRect(0, 0, w, h)
   })
-  const textureMix = motionDisabled() ? 1 : Math.min(1, (now - textureChangedAt) / 1200)
+  // One broad pearl-like highlight follows the middle-band envelope. Screen
+  // blending preserves dark palette identity while giving depth to light covers.
+  const lightX = (0.5 + Math.sin(phase * 0.29) * 0.30) * w
+  const lightY = (0.45 + Math.cos(phase * 0.23) * 0.27) * h
+  const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.35 + body * 0.13))
+  light.addColorStop(0, rgb(mix(colors[1], [245, 238, 255], 0.5), 0.16 + body * 0.15))
+  light.addColorStop(1, rgb(colors[1], 0))
+  ctx.globalCompositeOperation = 'screen'
+  ctx.fillStyle = light
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalCompositeOperation = 'source-over'
+  const textureMix = immediate ? 1 : Math.min(1, (now - textureChangedAt) / 1200)
   const paintTexture = (source, alpha) => {
     if (!source || alpha <= 0) return
     ctx.save()
@@ -131,41 +146,58 @@ const draw = (now) => {
   // Gentle edge depth, not a global dark scrim.
   const edge = ctx.createRadialGradient(w * 0.42, h * 0.36, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.65)
   edge.addColorStop(0, 'rgba(0,0,0,0)')
-  edge.addColorStop(1, 'rgba(8,10,18,0.22)')
+  edge.addColorStop(1, 'rgba(8,10,18,0.12)')
   ctx.fillStyle = edge
   ctx.fillRect(0, 0, w, h)
 }
 const tick = (now) => {
   raf = 0
+  if (disposed || document.hidden || !inViewport) { lastTime = 0; return }
   const moving = canAnimate()
-  if (document.hidden) { lastTime = 0; return }
-  const dt = lastTime ? Math.min(0.1, (now - lastTime) / 1000) : 0
-  lastTime = now
-  if (moving) phase += dt
+  const disabled = props.mode === 'static' || motionDisabled()
+  // Measure elapsed time between rendered frames (not every 60/144Hz callback).
+  // This keeps attack/release identical on different refresh-rate displays.
   if (now - lastDraw >= 1000 / 30 - 1) {
+    const dt = lastTime ? Math.min(0.12, (now - lastTime) / 1000) : 1 / 30
+    lastTime = now
     lastDraw = now
-    let level = 0
-    if (moving && props.mode === 'rhythm') {
-      analyser = getAnalyser()
-      if (analyser) {
-        if (bins?.length !== analyser.frequencyBinCount) bins = new Uint8Array(analyser.frequencyBinCount)
-        analyser.getByteFrequencyData(bins)
-        const count = Math.max(1, Math.floor(bins.length * 0.08))
-        for (let i = 0; i < count; i++) level += bins[i] / (count * 255)
-      }
-    }
-    energy += (level - energy) * (level > energy ? 0.16 : 0.06)
+    if (moving) phase += dt * (1.15 + energy * 0.22)
+    let levels = { bass: 0, body: 0, energy: 0 }
+    if (moving && isRhythm()) {
+      try {
+        analyser ??= getAnalyser()
+        if (analyser) {
+          if (bins?.length !== analyser.frequencyBinCount) bins = new Uint8Array(analyser.frequencyBinCount)
+          analyser.getByteFrequencyData(bins)
+          levels = measureBands(bins, analyser.context.sampleRate)
+        }
+      } catch { analyser = null }
+    } else { analyser = null; bins = null }
+    energy = disabled ? 0 : smoothLevel(energy, levels.energy, dt)
+    bass = disabled ? 0 : smoothLevel(bass, levels.bass, dt, 0.065, 0.42)
+    body = disabled ? 0 : smoothLevel(body, levels.body, dt, 0.12, 0.6)
     draw(now)
   }
-  const transitioning = now - Math.max(colorChangedAt, textureChangedAt) < 1250
-  if (moving || (transitioning && !motionDisabled())) {
-    raf = requestAnimationFrame(tick)
-  } else { draw(now); lastTime = 0 }
+  const releasing = !disabled && Math.max(energy, bass, body) > 0.001
+  if (moving || releasing) raf = requestAnimationFrame(tick)
+  else { lastTime = 0 }
 }
 function invalidate() {
-  if (!canvas.value || document.hidden || raf) return
+  if (disposed || !canvas.value || document.hidden || !inViewport) return
+  const disabled = props.mode === 'static' || motionDisabled()
+  if (disabled) {
+    cancelAnimationFrame(raf); raf = 0
+    lastTime = 0
+    energy = bass = body = 0
+    analyser = bins = null
+    draw(performance.now())
+    return
+  }
+  if (raf) return
   lastTime = 0
-  raf = requestAnimationFrame(tick)
+  lastDraw = 0
+  if (!canAnimate() && Math.max(energy, bass, body) === 0) draw(performance.now())
+  else raf = requestAnimationFrame(tick)
 }
 const resize = () => {
   const el = canvas.value
@@ -177,8 +209,10 @@ const resize = () => {
   invalidate()
 }
 const visibility = () => {
-  if (document.hidden) {
+  if (document.hidden || !inViewport) {
     cancelAnimationFrame(raf); raf = 0; lastTime = 0
+    analyser = bins = null
+    energy = bass = body = 0
   } else invalidate()
 }
 const preference = () => { reduced = motion.matches; invalidate() }
@@ -189,6 +223,13 @@ onMounted(() => {
   reduced = motion.matches
   observer = new ResizeObserver(resize)
   observer.observe(canvas.value)
+  if (typeof IntersectionObserver !== 'undefined') {
+    visibilityObserver = new IntersectionObserver(([entry]) => {
+      inViewport = entry.isIntersecting
+      visibility()
+    })
+    visibilityObserver.observe(canvas.value)
+  }
   preferenceObserver = new MutationObserver(preference)
   preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   motion.addEventListener('change', preference)
@@ -198,9 +239,12 @@ onMounted(() => {
   loadCover()
 })
 onBeforeUnmount(() => {
+  disposed = true
   ++imageGeneration
   cancelAnimationFrame(raf)
+  raf = 0
   observer?.disconnect()
+  visibilityObserver?.disconnect()
   preferenceObserver?.disconnect()
   motion.removeEventListener('change', preference)
   document.removeEventListener('visibilitychange', visibility)

@@ -57,7 +57,7 @@
         <!-- 右段: FLAC + control-btns (歌词/音量/列表) -->
         <div :class="$style.rightSeg">
           <span :class="$style.flacBadge">FLAC</span>
-          <control-btns />
+          <control-btns :show-add="false" />
         </div>
       </div>
 

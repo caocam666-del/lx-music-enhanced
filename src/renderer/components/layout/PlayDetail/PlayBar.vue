@@ -288,4 +288,16 @@ const {
   .sideTools,
   .playBtn { transition: none; }
 }
+:global(.splitLayout) .footer {
+  padding: 10px 8px 16px;
+  min-height: 148px;
+  gap: 10px;
+  .controlRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; }
+  .playControl { grid-column: 1 / -1; grid-row: 1; justify-content: center; }
+  .sideTools { grid-row: 2; justify-content: flex-start; }
+  .sideRight { justify-content: flex-end; }
+}
+@media (max-width: 590px) {
+  :global(.splitLayout) .footer { min-height: 148px; }
+}
 </style>

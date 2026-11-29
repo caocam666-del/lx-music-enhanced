@@ -1,13 +1,15 @@
 <template>
   <div :class="$style.container">
-    <header class="ui-page-heading"><h1>{{ $t('song_list') }}</h1></header>
-    <div :class="$style.header">
-      <div :class="$style.left">
-        <tag-list :source="source" :tag-id="tagId" :sort-id="sortId" />
-        <sort-tab :source="source" :tag-id="tagId" :sort-id="sortId" />
+    <header :class="$style.pageHeader">
+      <div :class="$style.heading"><span :class="$style.eyebrow">{{ $t('ui_browse') }}</span><h1>{{ $t('song_list') }}</h1></div>
+      <div :class="$style.headerActions">
+        <base-selection :model-value="source" :class="$style.sourceSelect" :list="sourceList" item-key="id" item-name="name" @update:model-value="handleToggleSource" />
+        <button type="button" :class="$style.openList" @click="visibleOpenSongListModal = true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7H5v12h12v-5M14 4h6v6M20 4l-10 10" /></svg>{{ $t('songlist__import_input_show_btn') }}</button>
       </div>
-      <base-btn :class="$style.btn" outline min @click="visibleOpenSongListModal = true">{{ $t('songlist__import_input_show_btn') }}</base-btn>
-      <base-selection :model-value="source" :class="$style.select" :list="sourceList" item-key="id" item-name="name" @update:model-value="handleToggleSource" />
+    </header>
+    <div :class="$style.filters">
+      <tag-list :source="source" :tag-id="tagId" :sort-id="sortId" />
+      <sort-tab :source="source" :tag-id="tagId" :sort-id="sortId" />
     </div>
     <list-view :source="source" :tag-id="tagId" :sort-id="sortId" :page="page" />
     <open-list-modal v-model="visibleOpenSongListModal" :source-list="sourceList" />
@@ -29,21 +31,17 @@ const source = ref<LX.OnlineSource>('kw')
 const tagId = ref<string>('')
 const sortId = ref<string>('')
 const page = ref<number>(1)
-
-
 interface Query {
   source?: string
   tagId?: string
   sortId?: string
   page?: string
 }
-
 const verifyQueryParams = async function(this: any, to: { query: Query, path: string }, from: any, next: (route?: { path: string, query: Query }) => void) {
   let _source = to.query.source
   let _tagId = to.query.tagId
   let _sortId = to.query.sortId
   let _page: string | undefined = to.query.page
-
   if (isVisibleListDetail.value) {
     next({ path: '/songList/detail', query: {} })
     return
@@ -60,11 +58,7 @@ const verifyQueryParams = async function(this: any, to: { query: Query, path: st
       _sortId = setting.sortId
       _page = '1'
     }
-
-    next({
-      path: to.path,
-      query: { ...to.query, source: _source, tagId: _tagId, sortId: _sortId, page: _page },
-    })
+    next({ path: to.path, query: { ...to.query, source: _source, tagId: _tagId, sortId: _sortId, page: _page } })
     return
   }
   next()
@@ -74,148 +68,35 @@ const verifyQueryParams = async function(this: any, to: { query: Query, path: st
   page.value = _page ? parseInt(_page) : 1
   void setSongListSetting({ source: _source, tagId: _tagId, sortId: _sortId })
 }
-
-
 export default {
   name: 'SongList',
-  components: {
-    TagList,
-    SortTab,
-    ListView,
-    OpenListModal,
-  },
+  components: { TagList, SortTab, ListView, OpenListModal },
   beforeRouteEnter: verifyQueryParams,
   beforeRouteUpdate: verifyQueryParams,
   setup() {
     const visibleOpenSongListModal = ref(false)
-
-    const sourceList = computed(() => {
-      return sources.map(s => ({ id: s, name: sourceNames.value[s] }))
-    })
+    const sourceList = computed(() => sources.map(s => ({ id: s, name: sourceNames.value[s] })))
     const router = useRouter()
     const route = useRoute()
     const handleToggleSource = (id: LX.OnlineSource) => {
       if (id == source.value) return
-      void router.replace({
-        path: route.path,
-        query: {
-          source: id,
-          tagId: '',
-        },
-      })
+      void router.replace({ path: route.path, query: { source: id, tagId: '' } })
     }
-
-    return {
-      source,
-      tagId,
-      sortId,
-      page,
-      sourceList,
-      handleToggleSource,
-      visibleOpenSongListModal,
-    }
+    return { source, tagId, sortId, page, sourceList, handleToggleSource, visibleOpenSongListModal }
   },
 }
 </script>
 
 <style lang="less" module>
-@import '@renderer/assets/styles/layout.less';
-
-.container {
-  height: 100%;
-  // Luminous Harmonic: 统一页面内边距 — 玻璃卡与窗口边缘脱开
-  padding: var(--ui-space);
-  box-sizing: border-box;
-  display: flex;
-  flex-flow: column nowrap;
-  position: relative;
-}
-.header {
-  flex: none;
-  width: 100%;
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  gap: 8px;
-  // padding-right: 5px;
-  // box-sizing: border-box;
-  padding-bottom: 16px;
-}
-.left {
-  flex: auto;
-  display: flex;
-  flex-flow: row nowrap;
-}
-
-.btn {
-  color: var(--color-font);
-  transition: color @transition-fast;
-  background: none !important;
-  &:hover {
-    color: var(--color-primary-font-hover);
-  }
-}
-
-
-.select {
-  font-size: 12px;
-  width: auto;
-  flex: none;
-  padding: 0 5px;
-
-  &:hover {
-    :global(.icon) {
-      opacity: 1;
-    }
-  }
-
-
-  :global {
-    .label-content {
-      background-color: transparent !important;
-      transition: color @transition-fast;
-      color: var(--color-font);
-      // line-height: 38px;
-      // height: 38px;
-      border-radius: 0;
-      &:hover {
-        // background: none !important;
-        color: var(--color-primary-font-hover);
-        .icon {
-          opacity: 1;
-          // color: var(--color-primary-font-hover);
-        }
-      }
-    }
-    // .label {
-    //   color: var(--color-font) !important;
-    // }
-    .icon {
-      svg {
-        width: .8em;
-      }
-      // opacity: .6;
-      // transition: color @transition-fast;
-      // color: var(--color-font-label);
-    }
-
-    .selection-list {
-      max-height: 500px;
-      box-shadow: 0 1px 4px 0 rgba(0,0,0,.2);
-      li {
-        // background-color: var(--color-main-background);
-        text-align: center;
-        line-height: 38px;
-        font-size: 13px;
-        &:hover {
-          background-color: var(--color-button-background-hover);
-        }
-        &:active {
-          background-color: var(--color-button-background-active);
-        }
-      }
-    }
-  }
-}
-
+.container { height: 100%; min-width: 0; padding: var(--ui-space, 24px); box-sizing: border-box; display: flex; flex-direction: column; position: relative; }
+.pageHeader { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
+.heading { min-width: 0; h1 { margin: 4px 0 0; font-size: 28px; line-height: 1.25; font-weight: 750; letter-spacing: -.035em; color: var(--color-font); } }
+.eyebrow { display: block; color: var(--ui-muted, var(--color-font-label)); font-size: 11px; line-height: 1.4; }
+.headerActions { display: flex; align-items: center; gap: 10px; }
+.sourceSelect { font-size: 12px; width: auto; min-width: 90px; :global(.label-content) { min-height: 36px; border-radius: 12px; background: var(--ui-panel, var(--color-content-background)); border: 1px solid var(--ui-border, var(--glass-stroke)); } }
+.openList { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 13px; border: 1px solid var(--ui-border, var(--glass-stroke)); border-radius: 12px; background: var(--ui-panel, var(--color-content-background)); color: var(--color-font); font: inherit; font-size: 12px; cursor: pointer; transition: background .16s; svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } &:hover { background: var(--ui-selected, var(--color-primary-background-hover)); } }
+.filters { position: relative; z-index: 2; flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 18px; }
+@media (max-width: 650px) { .pageHeader { gap: 12px; margin-bottom: 18px; } .heading h1 { font-size: 24px; } .headerActions { margin-left: auto; gap: 6px; } .openList { padding: 0 9px; } }
+@media (max-height: 620px) { .pageHeader { margin-bottom: 14px; } .filters { padding-bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .openList { transition: none; } }
 </style>

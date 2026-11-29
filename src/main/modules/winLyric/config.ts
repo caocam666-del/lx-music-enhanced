@@ -108,12 +108,18 @@ export const setLrcConfig = (keys: Array<keyof LX.AppSetting>, setting: Partial<
       if (global.lx.appSetting['desktopLyric.mode'] == 'bar') reanchorTaskbar()
     }
     if (keys.includes('desktopLyric.x') && setting['desktopLyric.x'] == null) {
-      setBounds(initWindowSize(
-        global.lx.appSetting['desktopLyric.x'],
-        global.lx.appSetting['desktopLyric.y'],
-        global.lx.appSetting['desktopLyric.width'],
-        global.lx.appSetting['desktopLyric.height'],
-      ))
+      if (global.lx.appSetting['desktopLyric.mode'] == 'island') {
+        resetIslandPosition({ dock: global.lx.appSetting['desktopLyric.island.dock'] })
+      } else if (global.lx.appSetting['desktopLyric.mode'] == 'bar') {
+        reanchorTaskbar()
+      } else {
+        setBounds(initWindowSize(
+          global.lx.appSetting['desktopLyric.x'],
+          global.lx.appSetting['desktopLyric.y'],
+          global.lx.appSetting['desktopLyric.width'],
+          global.lx.appSetting['desktopLyric.height'],
+        ))
+      }
     }
   }
   if (keys.includes('desktopLyric.mode') && isMode != global.lx.appSetting['desktopLyric.mode']) {

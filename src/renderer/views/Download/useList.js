@@ -49,9 +49,8 @@ export default ({ listRef, list, listAll }) => {
   const selectedList = ref([])
 
   let lastSelectIndex = -1
-  const listItemHeight = computed(() => {
-    return Math.ceil((isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) * (appSetting['common.uiDensity'] === 'compact' ? 2.75 : 3.5))
-  })
+  const rowScale = computed(() => (isFullscreen.value ? getFontSizeWithScreen() : appSetting['common.fontSize']) / 16)
+  const listItemHeight = computed(() => Math.ceil((appSetting['common.uiDensity'] === 'compact' ? 68 : 84) * rowScale.value))
 
   const removeAllSelect = () => {
     selectedList.value = []
@@ -96,12 +95,29 @@ export default ({ listRef, list, listAll }) => {
     }
   }
 
+  const handleToggleSelectData = index => {
+    const item = list.value[index]
+    if (!item) return
+    lastSelectIndex = index
+    const selectedIndex = selectedList.value.indexOf(item)
+    if (selectedIndex < 0) selectedList.value.push(item)
+    else selectedList.value.splice(selectedIndex, 1)
+  }
+
   watch(listAll, removeAllSelect)
+  // Filters change the positional indexes consumed by actions and the context menu.
+  // Keep selections scoped to the visible filter instead of acting on hidden tasks.
+  watch(list, (visibleTasks) => {
+    selectedList.value = selectedList.value.filter(item => visibleTasks.includes(item))
+    if (lastSelectIndex >= visibleTasks.length) lastSelectIndex = -1
+  })
 
   return {
     selectedList,
     listItemHeight,
+    rowScale,
     removeAllSelect,
     handleSelectData,
+    handleToggleSelectData,
   }
 }

@@ -112,9 +112,9 @@ const finishDrag = () => {
 
 <style lang="less" module>
 .capsule {
-  --capsule-primary: var(--color-primary, #7b9cff);
-  --capsule-cyan: var(--player-accent-soft, var(--capsule-primary));
-  --capsule-purple: var(--player-accent, var(--capsule-primary));
+  --capsule-primary: var(--player-accent, var(--color-primary, #7b9cff));
+  --capsule-cyan: var(--capsule-primary);
+  --capsule-purple: var(--capsule-primary);
   --capsule-ink: color-mix(in srgb, var(--color-content-background, #20242c) 92%, transparent);
   position: relative;
   display: flex;

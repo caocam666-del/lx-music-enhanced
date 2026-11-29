@@ -2,7 +2,7 @@
   <div ref="dom_lists" :class="$style.lists">
     <div :class="$style.listHeader">
       <h2 :class="$style.listsTitle">{{ $t('my_list') }}</h2>
-      <div :class="$style.headerBtns">
+      <div :class="$style.headerBtns" data-playlist-header-actions>
         <button :class="$style.listsAdd" :aria-label="$t('lists__new_list_btn')" @click="isShowNewList = true">
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="70%" viewBox="0 0 24 24" space="preserve">
             <use xlink:href="#icon-list-add" />
@@ -17,37 +17,36 @@
       </div>
     </div>
     <!-- Luminous Harmonic: 平台歌单导入按钮行 — 网易云 / 汽水 / 酷狗 / QQ -->
-    <div :class="$style.platformRow">
+    <details :class="$style.importGroup"><summary>{{ $t('lists__import') }}<span aria-hidden="true">＋</span></summary><div :class="$style.platformRow">
       <button :class="$style.platformBtn" :aria-label="$t('netease__import')" :title="$t('netease__import')" @click="isShowNeteaseImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
           <path fill="currentColor" d="M7.3 19.5a5.3 5.3 0 0 1-.2-10.6A6.3 6.3 0 0 1 19 10.7a4.5 4.5 0 0 1-.5 8.8H7.3Zm0-8.6a3.3 3.3 0 1 0 0 6.6h11.2a2.5 2.5 0 1 0-.3-5 1 1 0 0 1-1-.9 4.3 4.3 0 0 0-8.3-1.1 1 1 0 0 1-1 .6h-.6Z" />
         </svg>
+        <span>{{ sourceLabels.wy }}</span>
       </button>
       <button :class="$style.platformBtn" :aria-label="$t('qishui__import')" :title="$t('qishui__import')" @click="isShowQishuiImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
           <path fill="currentColor" d="M9 3v11.1a3.5 3.5 0 1 0 2 3.15V7.2l8-1.7v5.9a3.5 3.5 0 1 0 2 3.15V2L9 4.1V3Zm2 4.1 8-1.7v2.05l-8 1.7V7.1ZM5.5 3.5 7 3.2v2.05L5.5 5.5a1.75 1.75 0 1 0 0 3.5H7v2H5.5a3.75 3.75 0 1 1 0-7.5Z" />
         </svg>
+        <span>{{ sourceLabels.qishui }}</span>
       </button>
       <button :class="[$style.platformBtn, $style.kugouAdd]" :aria-label="$t('kugou__import')" :title="$t('kugou__import')" @click="isShowKugouImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
           <path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2.4a7.6 7.6 0 1 1 0 15.2 7.6 7.6 0 0 1 0-15.2Zm-1.6 3.1v8.2l6.3-4.1-6.3-4.1Z" />
         </svg>
+        <span>{{ sourceLabels.kg }}</span>
       </button>
       <button :class="[$style.platformBtn, $style.qqAdd]" :aria-label="$t('qq__import')" :title="$t('qq__import')" @click="isShowQQImportModal = true">
         <svg version="1.1" xmlns="http://www.w3.org/2000/svg" height="70%" width="24" viewBox="0 0 24 24" space="preserve">
           <path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 2.4 1.2 4.5 3 5.8-.4 1.1-1.1 2.6-2.2 3.6-.3.3-.1.8.3.8 1.5-.1 3-.7 4-1.5.6.1 1.2.2 1.9.2a7 7 0 0 0 0-14Zm-2.5 6.2a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Zm5 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z" />
         </svg>
+        <span>{{ sourceLabels.tx }}</span>
       </button>
-    </div>
-    <label :class="$style.listSearch">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.4 12.4l4.6 4.6 1.4-1.4-4.6-4.6A7 7 0 0 0 10 3Zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z" /></svg>
-      <input v-model.trim="listSearch" type="search" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search_tip')">
-      <button v-if="listSearch" type="button" :aria-label="$t('setting__search_clear')" @click="listSearch = ''">×</button>
-    </label>
+    </div></details>
     <ul ref="dom_lists_list" class="scroll" role="listbox" :class="[$style.listsContent, { [$style.sortable]: isModDown }]" :aria-label="$t('my_list')" @keydown="handleListKeydown">
       <li class="default-list" :class="$style.sectionHeading" role="presentation">{{ $t('ui_system_playlists') }}</li>
     <li
-      class="default-list" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
+      class="default-list" :data-list-id="defaultList.id" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: defaultList.id == listId}, {[$style.clicked]: rightClickItemIndex == -2}, {[$style.fetching]: fetchingListStatus[defaultList.id]}]"
         :aria-label="$t(defaultList.name)" :aria-selected="defaultList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -2)" @click="handleListToggle(defaultList.id)"
       >
@@ -57,28 +56,28 @@
           </svg>
         </div> -->
         <span :class="$style.listsLabel">
-          <svg-icon v-if="defaultList.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
+          <svg-icon name="music" :class="$style.activeIcon" />
           {{ $t(defaultList.name) }}
         </span>
       </li>
       <li
-        class="default-list" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
+        class="default-list" :data-list-id="loveList.id" role="option" tabindex="0" :class="[$style.listsItem, {[$style.active]: loveList.id == listId}, {[$style.clicked]: rightClickItemIndex == -1}, {[$style.fetching]: fetchingListStatus[loveList.id]}]"
         :aria-label="$t(loveList.name)" :aria-selected="loveList.id == listId"
         @contextmenu="handleListsItemRigthClick($event, -1)" @click="handleListToggle(loveList.id)"
       >
         <span :class="$style.listsLabel">
-          <svg-icon v-if="loveList.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
+          <svg viewBox="0 0 24 24" :class="$style.activeIcon" aria-hidden="true"><path d="M12 20 3.9 12a5.1 5.1 0 0 1 7.2-7.2l.9.9.9-.9a5.1 5.1 0 0 1 7.2 7.2Z" /></svg>
           {{ $t(loveList.name) }}
         </span>
       </li>
       <li class="default-list" :class="$style.sectionHeading" role="presentation">{{ $t('ui_user_playlists') }}</li>
       <li
-        v-for="entry in filteredUserLists" :key="entry.item.id" class="user-list" role="option" tabindex="0"
+        v-for="entry in userListEntries" :key="entry.item.id" class="user-list" role="option" tabindex="0"
         :class="[$style.listsItem, {[$style.active]: entry.item.id == listId}, {[$style.clicked]: rightClickItemIndex == entry.index}, {[$style.fetching]: fetchingListStatus[entry.item.id]}]"
-        :data-index="entry.index" :aria-label="entry.item.name" :aria-selected="entry.item.id == listId" @contextmenu="handleListsItemRigthClick($event, entry.index)"
+        :data-index="entry.index" :data-list-id="entry.item.id" :aria-label="entry.item.name" :aria-selected="entry.item.id == listId" @contextmenu="handleListsItemRigthClick($event, entry.index)"
       >
-        <span :class="$style.listsLabel" @click="handleListToggle(entry.item.id, entry.index + 3)">
-          <svg-icon v-if="entry.item.id == listId" name="angle-right-solid" :class="$style.activeIcon" />
+        <span :class="$style.listsLabel" @click="handleListToggle(entry.item.id)">
+          <svg viewBox="0 0 24 24" :class="$style.activeIcon" aria-hidden="true"><path d="M4 4h16v16H4Zm2 2v12h12V6Zm6 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" /></svg>
           <span :class="$style.listName">{{ entry.item.name }}</span>
           <span v-if="sourceLabels[entry.item.source]" :class="$style.sourceLabel">{{ sourceLabels[entry.item.source] }}</span>
         </span>
@@ -160,20 +159,14 @@ export default {
       required: true,
     },
   },
-  emits: ['show-menu'],
+  emits: ['show-menu', 'select-list'],
   setup(props, { emit }) {
     const router = useRouter()
     const t = useI18n()
 
     const dom_lists_list = ref(null)
     const rightClickItemIndex = ref(-10)
-    const listSearch = ref('')
-    const filteredUserLists = computed(() => {
-      const query = listSearch.value.toLocaleLowerCase()
-      return userLists
-        .map((item, index) => ({ item, index }))
-        .filter(({ item }) => !query || item.name.toLocaleLowerCase().includes(query))
-    })
+    const userListEntries = computed(() => userLists.map((item, index) => ({ item, index })))
 
     const { handleImportList, handleExportList } = useShare()
     const { isShowListUpdateModal, handleUpdateSourceList } = useListUpdate()
@@ -183,7 +176,7 @@ export default {
     const isShowQishuiImportModal = ref(false)
     const isShowKugouImportModal = ref(false)
     const isShowQQImportModal = ref(false)
-    const { handleRename, handleSaveListName, isShowNewList, isNewListLeave, handleCreateList } = useEditList({ dom_lists_list })
+    const { handleRename, handleSaveListName, isShowNewList, isNewListLeave, handleCreateList, editIndex } = useEditList({ dom_lists_list })
     useListScroll({ dom_lists_list })
 
     const handleOpenSourceDetailPage = async(listInfo) => {
@@ -238,6 +231,7 @@ export default {
     }
 
     const handleListToggle = (id) => {
+      emit('select-list')
       if (id == props.listId) return
       router.replace({
         path: '/list',
@@ -250,13 +244,13 @@ export default {
       const tag = (target?.tagName || '').toLowerCase()
       if (['input', 'textarea', 'select'].includes(tag) || target?.isContentEditable) return
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return
-      const options = [...(dom_lists_list.value?.querySelectorAll('.listsItem:not(.listsNew)') ?? [])]
+      const options = [...(dom_lists_list.value?.querySelectorAll('[role="option"][data-list-id]') ?? [])]
       if (!options.length) return
-      const current = options.indexOf(event.target.closest('.listsItem'))
+      const current = options.indexOf(event.target.closest('[role="option"]'))
       if (event.key === 'Enter' || event.key === ' ') {
         if (current < 0) return
         event.preventDefault()
-        options[current].querySelector('.listsLabel')?.click()
+        handleListToggle(options[current].dataset.listId)
         return
       }
       event.preventDefault()
@@ -273,7 +267,7 @@ export default {
       menuClick(action, index)
     }
 
-    const { isModDown } = useDarg({ dom_lists_list, handleMenuClick, handleSaveListName, canDrag: () => !listSearch.value && !isShowNewList.value })
+    const { isModDown } = useDarg({ dom_lists_list, handleMenuClick, handleSaveListName, canDrag: () => !isShowNewList.value && editIndex.value < 0 })
 
 
     watch(() => props.listId, (listId) => {
@@ -281,7 +275,7 @@ export default {
     })
 
     watch(() => userLists, (lists) => {
-      if (lists.some(l => l.id == props.listId)) return
+      if ([defaultList.id, loveList.id].includes(props.listId) || lists.some(l => l.id == props.listId)) return
       void router.replace({
         path: '/list',
         query: {
@@ -300,8 +294,7 @@ export default {
 
     return {
       sourceLabels,
-      listSearch,
-      filteredUserLists,
+      userListEntries,
       handleListKeydown,
       rightClickItemIndex,
       defaultList,
@@ -337,247 +330,31 @@ export default {
 
 <style lang="less" module>
 @import '@renderer/assets/styles/layout.less';
-
-.listSearch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 0 10px;
-  margin: 8px 0 10px;
-  border: 1px solid var(--ui-border);
-  border-radius: 9px;
-  background: var(--ui-hover);
-  color: var(--ui-muted);
-  svg { width: 15px; height: 15px; flex: none; fill: currentColor; }
-  input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--ui-text); font: inherit; font-size: 12px; }
-  button { border: 0; background: transparent; color: inherit; cursor: pointer; }
-}
-.sectionHeading {
-  list-style: none;
-  padding: 8px 10px 5px;
-  color: var(--ui-muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-.listsItem[role='option']:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
-
-@lists-item-height: 36px;
+@lists-item-height: 44px;
 .lists {
-  flex: none;
-  width: clamp(180px, 20%, 260px);
-  min-width: 0;
-  overflow: hidden; // 任何超宽内容都裁剪在侧栏内, 不侵入右侧内容区
-  display: flex;
-  flex-flow: column nowrap;
-  // Luminous Harmonic: 统一透明度公式 (乘全局 --glass-alpha)
-  background-color: color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);
-  border-right: 1px solid var(--glass-stroke, transparent);
+  --library-panel-radius: calc(var(--lx-radius, 12px) * 1.6667);
+  flex: 1; width: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  padding: 18px 12px 12px; box-sizing: border-box; overflow: hidden;
+  border: 1px solid var(--ui-border, var(--glass-stroke)); border-radius: var(--library-panel-radius);
+  background: var(--ui-elevated, var(--color-content-background)); box-shadow: 0 8px 28px rgb(0 0 0 / .035);
 }
-.listHeader {
-  position: relative;
-  display: flex;
-  flex-flow: row nowrap;
-  border-bottom: var(--color-list-header-border-bottom);
-  &:hover {
-    .listsAdd {
-      opacity: 1;
-    }
-  }
-}
-.listsTitle {
-  flex: auto;
-  font-size: 12px;
-  line-height: 38px;
-  padding: 0 10px;
-  .mixin-ellipsis-1();
-}
-.headerBtns {
-  flex: none;
-  display: flex;
-}
-.listsAdd {
-  // position: absolute;
-  // right: 0;
-  margin-top: 6px;
-  width: 30px;
-  padding: 0;
-  box-sizing: border-box;
-  background: none;
-  height: 30px;
-  border: none;
-  outline: none;
-  border-radius: @radius-border;
-  cursor: pointer;
-  opacity: .1;
-  transition: opacity @transition-normal;
-  color: var(--color-button-font);
-  svg {
-    vertical-align: bottom;
-  }
-  &:active {
-    opacity: .7 !important;
-  }
-  &:hover {
-    opacity: .6 !important;
-  }
-}
-// Luminous Harmonic: 平台歌单导入按钮行 (标题栏下方)
-.platformRow {
-  flex: none !important;
-  display: flex !important;
-  align-items: center !important;
-  flex-wrap: wrap !important; // 兜底: 极端窄面板才换行
-  gap: 6px !important;
-  max-width: 100% !important;
-  padding: 0 2px 10px !important;
-}
-.platformBtn {
-  flex: 0 1 auto !important; // !important: 生产构建中此行样式曾被全局规则覆盖 (安装版图标放大越界)
-  min-width: 0 !important;
-  width: 24px !important;
-  max-width: 24px !important;
-  height: 24px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  overflow: hidden !important;
-
-  svg {
-    width: 18px !important;
-    max-width: 100% !important;
-    height: 18px !important;
-  }
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: .75;
-  color: var(--color-primary);
-  transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1), background-color 200ms cubic-bezier(0.4, 0, 0.2, 1);
-
-  &:hover {
-    opacity: 1;
-    background: color-mix(in srgb, var(--color-font) 4%, transparent);
-  }
-}
-.listsContent {
-  flex: auto;
-  min-width: 0;
-  overflow-y: scroll !important;
-  // border-right: 1px solid rgba(0, 0, 0, 0.12);
-
-  &.sortable {
-    * {
-      -webkit-user-drag: element;
-    }
-
-    .listsItem {
-      &:hover, &.active, &.selected, &.clicked {
-        background-color: transparent !important;
-      }
-
-      &.dragingItem {
-        background-color: var(--color-primary-background-hover) !important;
-      }
-    }
-  }
-}
-.listsItem {
-  position: relative;
-  transition: .3s ease;
-  transition-property: color, background-color, opacity;
-  background-color: transparent;
-  &:not(.active) {
-    &:hover {
-      background-color: var(--color-primary-background-hover);
-      cursor: pointer;
-    }
-  }
-  &.active {
-    // background-color:
-    color: var(--color-primary);
-  }
-  &.selected {
-    background-color: var(--color-primary-font-active);
-  }
-  &.clicked {
-    background-color: var(--color-primary-background-hover);
-  }
-  &.fetching {
-    opacity: .5;
-  }
-  &.editing {
-    padding: 0 10px;
-    background-color: var(--color-primary-background-hover);
-    .listsLabel {
-      display: none;
-    }
-    .listsInput {
-      display: block;
-    }
-  }
-}
-.activeIcon {
-  height: .9em;
-  width: .9em;
-  margin-left: -0.45em;
-  vertical-align: -0.05em;
-}
-.listsLabel {
-  display: flex;
-  align-items: center;
-  height: @lists-item-height;
-  padding: 0 10px;
-  font-size: 13px;
-  line-height: @lists-item-height;
-  .mixin-ellipsis-1();
-}
-.listName {
-  min-width: 0;
-  .mixin-ellipsis-1();
-}
-.sourceLabel {
-  flex: none;
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 8px;
-  color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  font-size: 10px;
-  line-height: 1.4;
-}
-.listsInput {
-  width: 100%;
-  height: @lists-item-height;
-  // border: none;
-  padding: 0;
-  // padding-bottom: 1px;
-  line-height: @lists-item-height;
-  background: none !important;
-  border-radius: 0;
-  // outline: none;
-  font-size: 13px;
-  display: none;
-  // font-family: inherit;
-}
-
-.listsNew {
-  padding: 0 10px;
-  background-color: var(--color-primary-background-hover) !important;
-  .listsInput {
-    display: block;
-  }
-}
-.newLeave {
-  margin-top: -@lists-item-height;
-  z-index: -1;
-}
-
-
+.listHeader { display: flex; align-items: center; gap: 8px; padding: 0 6px 14px; flex: none; }
+.listsTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 650; line-height: 32px; }
+.headerBtns { display: flex; gap: 4px; }
+.listsAdd { display: grid; place-items: center; width: 30px; height: 30px; padding: 6px; border: 0; border-radius: var(--lx-radius-sm, 9px); background: var(--ui-hover); color: var(--ui-text, var(--color-font)); cursor: pointer; transition: background .16s, transform .16s; svg { width: 18px; height: 18px; fill: currentColor; } &:hover { color: var(--color-primary); background: var(--ui-selected); transform: scale(1.06); } &:active { transform: scale(.96); } }
+.importGroup { flex: none; border-top: 1px solid var(--ui-border); border-bottom: 1px solid var(--ui-border); margin: 0 5px 10px; summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 1px; color: var(--ui-muted, var(--color-font-label)); font-size: 12px; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } span { font-size: 16px; } } &[open] summary span { transform: rotate(45deg); } }
+.platformRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 10px; }
+.platformBtn { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 32px; padding: 5px 8px; border: 1px solid var(--ui-border); border-radius: var(--lx-radius-sm, 9px); background: transparent; color: var(--ui-text, var(--color-font)); cursor: pointer; font-size: 11px; svg { width: 17px; height: 17px; flex: none; } span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } &:hover { background: var(--ui-selected); color: var(--color-primary); } }
+.listsContent { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 0 3px 8px; }
+.sectionHeading { padding: 13px 10px 7px; color: var(--ui-muted, var(--color-font-label)); font-size: 10px; line-height: 1.4; font-weight: 600; letter-spacing: .06em; pointer-events: none; }
+.listsItem { position: relative; min-width: 0; margin: 3px 0; border: 1px solid transparent; border-radius: var(--lx-radius, 12px); color: var(--ui-text, var(--color-font)); background: transparent; cursor: pointer; transition: background .16s, border-color .16s, color .16s; &:hover { background: var(--ui-hover); } &.active { background: var(--ui-selected); color: var(--color-primary); border-color: color-mix(in srgb, var(--color-primary) 16%, transparent); font-weight: 600; } &.clicked { background: var(--ui-hover); } &.fetching { opacity: .6; } &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; } &.editing { padding: 0 10px; background: var(--ui-selected); .listsLabel { display: none; } .listsInput { display: block; } } }
+.listsLabel { display: flex; align-items: center; gap: 10px; min-width: 0; height: @lists-item-height; padding: 0 10px; font-size: 13px; line-height: 1.35; }
+.activeIcon { flex: none; width: 17px; height: 17px; opacity: .8; fill: currentColor; }
+.listName { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sourceLabel { flex: none; margin-left: auto; padding: 2px 6px; border-radius: 6px; color: var(--ui-muted, var(--color-font-label)); background: var(--ui-hover); font-size: 9px; font-weight: 500; line-height: 1.4; }
+.listsInput { display: none; width: 100%; height: @lists-item-height; padding: 0; background: transparent; font-size: 13px; border-radius: var(--lx-radius-sm, 8px); }
+.listsNew { padding: 0 10px; background: var(--ui-selected); .listsInput { display: block; } }
+.newLeave { opacity: 0; }
+.sortable { :global(.user-list) { cursor: grab; } .dragingItem { opacity: .5; border: 1px dashed var(--color-primary); background: var(--ui-selected); } }
+@media (prefers-reduced-motion: reduce) { .listsItem, .listsAdd { transition: none; } }
 </style>

@@ -83,8 +83,6 @@ import {
   isPlay,
   playInfo,
   playMusicInfo,
-  coverAccent,
-  isShowPlayerDetail,
 } from '@renderer/store/player/state'
 import { setMusicInfo, setShowPlayerDetail } from '@renderer/store/player/action'
 import { togglePlay, playNext, playPrev } from '@renderer/core/player'
@@ -109,13 +107,11 @@ export default {
     } = usePlayProgress()
     const isShowAddMusicTo = ref(false)
 
-    // Luminous Harmonic: 详情页打开时计算 accent 颜色 (封面/主题色), 关闭时 null 让 CSS fallback 主题色
-    const detailAccentStyle = computed(() => {
-      if (!isShowPlayerDetail.value) return null
-      const mode = appSetting['playDetail.backgroundMode']
-      const color = mode == 'theme' ? 'var(--color-primary)' : `rgb(${coverAccent.value})`
-      return { '--detail-accent-color': color }
-    })
+    // Inherit the host's canonical control/progress accent; do not overwrite it
+    // with the raw cover color when opening the detail overlay.
+    const detailAccentStyle = computed(() => ({
+      '--detail-accent-color': 'var(--player-accent, var(--color-primary))',
+    }))
 
     const showPlayerDetail = () => {
       if (playMusicInfo.musicInfo) setShowPlayerDetail(true)

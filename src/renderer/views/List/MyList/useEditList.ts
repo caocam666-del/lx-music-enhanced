@@ -15,6 +15,7 @@ export default ({ dom_lists_list }: {
     // console.log(index)
     const dom = dom_lists_list.value?.querySelector(`.user-list[data-index="${index}"]`)
     if (!dom) return
+    editIndex.value = index
     void nextTick(() => {
       dom.classList.add(styles.editing)
       dom.querySelector('input')?.focus()
@@ -29,9 +30,11 @@ export default ({ dom_lists_list }: {
     let name = dom_input.value.trim()
     if (dom_target.dataset.index == null) return
     const targetList = userLists[parseInt(dom_target.dataset.index)]
+    if (!targetList) { dom_target.classList.remove(styles.editing); editIndex.value = -1; return }
     if (name.length) await updateUserList([{ ...targetList, name }])
     dom_input.value = targetList.name
     dom_target.classList.remove(styles.editing)
+    editIndex.value = -1
   }
 
   const handleCreateList = async(event: Event) => {

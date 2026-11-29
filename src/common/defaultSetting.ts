@@ -179,6 +179,8 @@ const defaultSetting: LX.AppSetting = {
   'list.isSaveScrollLocation': true,
   'list.addMusicLocationType': 'top',
   'list.actionButtonsVisible': false,
+  'common.playBarColorSource': 'theme',
+  'playDetail.layout': 'standard',
   'list.localCoverOnline': false,
 
   'download.enable': false,

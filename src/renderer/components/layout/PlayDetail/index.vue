@@ -6,7 +6,7 @@ transition(
   :enter-active-class="detailEnterActive" :enter-from-class="detailEnterFrom"
   :leave-active-class="detailLeaveActive" :leave-to-class="detailLeaveTo"
   @before-enter="handleDetailBeforeEnter" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
-  .container(v-if="isShowPlayerDetail" data-player-detail :class="{ fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
+  .container(v-if="isShowPlayerDetail" data-player-detail :class="{ splitLayout: appSetting['playDetail.layout'] === 'split', fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
     DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="appSetting['playDetail.flowMode']")
     //- Luminous Harmonic: 兜底"X 关闭"按钮, 永远可见 (不依赖 visibled), z-index 高于容器
@@ -33,13 +33,7 @@ transition(
           h2.songName {{ musicInfo.name }}
           .singer.linklike(v-if="musicInfo.singer" :title="$t('player__detail_search_singer')" @click.stop="searchKeyword(musicInfo.singer)") {{ musicInfo.singer }}
           .album.linklike(v-if="musicInfo.album" :title="$t('player__detail_search_album')" @click.stop="searchKeyword(musicInfo.album)") {{ musicInfo.album }}
-        .artworkOptions(role="group" :aria-label="$t('setting__play_detail_artwork_mode')")
-          button.artworkModeToggle(type="button" :title="nextArtworkModeTitle" :aria-label="nextArtworkModeTitle" :aria-pressed="isSquareArtwork" @click.stop="toggleArtworkMode")
-            svg(v-if="isSquareArtwork" viewBox="0 0 24 24" aria-hidden="true")
-              circle(cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2")
-              circle(cx="12" cy="12" r="2.5" fill="currentColor")
-            svg(v-else viewBox="0 0 24 24" aria-hidden="true")
-              rect(x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2")
+
 
       //- 右栏：歌词/播放列表/评论 三态视图（评论改为视图内嵌，不再 absolute 叠加遮挡歌词）
       transition(enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" mode="out-in")
@@ -47,7 +41,7 @@ transition(
         detail-playlist(v-else-if="detailView === 'playlist'" :key="'playlist'")
         music-comment(v-else-if="detailView === 'comment'" :key="'comment-' + (musicInfo.id || 'no-music')" class="comment" :show="true" :music-info="playMusicInfo.musicInfo" @close="hideComment")
     //- Keep the fixed-height footer in the layout from the first enter frame.
-    play-bar
+    play-bar(class="detailFooter")
 </template>
 
 
@@ -70,7 +64,6 @@ import {
   setShowPlayLrcSelectContentLrc,
 } from '@renderer/store/player/action'
 import { useRouter } from '@common/utils/vueRouter'
-import { useI18n } from '@renderer/plugins/i18n'
 import LyricPlayer from './LyricPlayer.vue'
 import PlayBar from './PlayBar.vue'
 import { detailView as sharedDetailView, toggleDetailView, useDetailCommentViewSync } from './detailViewState'
@@ -79,7 +72,7 @@ import MusicComment from './components/MusicComment/index.vue'
 import ControlBtnsLeftHeader from './ControlBtnsLeftHeader.vue'
 import ControlBtnsRightHeader from './ControlBtnsRightHeader.vue'
 import { registerAutoHideMounse, unregisterAutoHideMounse } from './autoHideMounse'
-import { appSetting, updateSetting } from '@renderer/store/setting'
+import { appSetting } from '@renderer/store/setting'
 import { getCoverPalette } from '@renderer/utils/coverPalette'
 import { computeDetailAccent, DETAIL_FONT_BRIGHT, DETAIL_FONT_SHADOW, DETAIL_LYRIC_SHADOW, DETAIL_SCRIM_OPACITY } from '@renderer/utils/detailAccent'
 import DetailFlowBackground from './DetailFlowBackground.vue'
@@ -98,18 +91,6 @@ export default {
   setup() {
     const visibled = ref(false)
     const isSquareArtwork = computed(() => appSetting['playDetail.artworkMode'] === 'square')
-    const t = useI18n()
-    const setArtworkMode = (mode) => {
-      appSetting['playDetail.artworkMode'] = mode
-      window.dispatchEvent(new CustomEvent('lx-ui-artwork-mode', { detail: mode }))
-      updateSetting({ 'playDetail.artworkMode': mode })
-    }
-    const toggleArtworkMode = () => {
-      setArtworkMode(isSquareArtwork.value ? 'disc' : 'square')
-    }
-    const nextArtworkModeTitle = computed(() => isSquareArtwork.value
-      ? t('setting__play_detail_artwork_disc')
-      : t('setting__play_detail_artwork_square'))
     // Luminous Harmonic: 详情页进出过渡类名 — 360ms 入场(上滑+淡入, entrance 曲线) / 220ms 出场
     const detailEnterActive = 'detail-slide-enter-active'
     const detailEnterFrom = 'detail-slide-enter-from'
@@ -119,14 +100,21 @@ export default {
     // (底部工具栏的切换按钮与这里共用同一状态)
     const detailView = sharedDetailView
     useDetailCommentViewSync()
-    const detailStyle = computed(() => ({
-      '--detail-background-mode': appSetting['playDetail.backgroundMode'],
-      // .container 内部元素 (bg/artwork/歌词) 需要 --detail-accent-color 恒存在:
-      // theme 模式嵌套 var(--color-primary), cover 模式用封面主色
-      '--detail-accent-color': appSetting['playDetail.backgroundMode'] == 'theme' ? 'var(--color-primary)' : `rgb(${coverAccent.value})`,
-      '--detail-cover-image': appSetting['playDetail.backgroundMode'] == 'theme' || !musicInfo.pic ? 'none' : `url("${musicInfo.pic}")`,
-      '--detail-theme-image': appSetting['playDetail.backgroundMode'] == 'theme' ? 'none' : 'var(--background-image)',
-    }))
+    const detailStyle = computed(() => {
+      const accent = computeDetailAccent({
+        coverAccent: coverAccent.value,
+        backgroundMode: appSetting['playDetail.backgroundMode'],
+        uiAccent: appSetting['playDetail.uiAccent'],
+      })
+      return {
+        '--detail-background-mode': appSetting['playDetail.backgroundMode'],
+        '--detail-accent-color': accent.accentBright,
+        '--detail-accent-bright': accent.accentBright,
+        '--detail-on-accent': accent.onAccent || 'var(--color-on-primary, var(--color-primary-font))',
+        '--detail-cover-image': appSetting['playDetail.backgroundMode'] == 'theme' || !musicInfo.pic ? 'none' : `url("${musicInfo.pic}")`,
+        '--detail-theme-image': appSetting['playDetail.backgroundMode'] == 'theme' ? 'none' : 'var(--background-image)',
+      }
+    })
 
     // Luminous Harmonic: 把 accent color 写到 documentElement, 让 PlayBar (在 .container 外) 也能读取
     // 仅详情页打开时写, 关闭时移除 → 中等模式回退主题色
@@ -336,9 +324,6 @@ export default {
     return {
       appSetting,
       isSquareArtwork,
-      setArtworkMode,
-      toggleArtworkMode,
-      nextArtworkModeTitle,
       coverPalette,
       detailStyle,
       detailEnterActive,
@@ -656,34 +641,6 @@ export default {
   border-radius: clamp(12px, 1.8vw, 22px);
   .img { animation: none; }
 }
-.artworkOptions {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  display: flex;
-  justify-content: flex-start;
-  z-index: 3;
-  button {
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--detail-accent-bright, var(--color-font));
-    cursor: pointer;
-    opacity: .85;
-    transition: opacity .18s, transform .18s, filter .18s;
-    svg { width: 100%; height: 100%; display: block; }
-    &:hover {
-      opacity: 1;
-      transform: scale(1.18);
-      filter: drop-shadow(0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 65%, transparent));
-    }
-    &:active { transform: scale(1.05); }
-    &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .img, .coverTransition { animation: none; }
 }
@@ -692,6 +649,30 @@ export default {
   .left { padding-top: 8px; padding-bottom: 8px; }
   .artworkStage { padding: 10px 0; }
   .meta { margin-top: 8px; }
-  .artworkOptions { margin-top: 6px; }
 }
+
+// Split-pane mode keeps transport under the cover while the lyric panel runs
+// uninterrupted down the right pane. It reuses the same mounted player state.
+.container.splitLayout {
+  display: grid;
+  grid-template-columns: minmax(300px, 44%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 36px 24px 8px;
+  column-gap: 24px;
+  .main { display: contents; }
+  .main > .left { grid-column: 1; grid-row: 1; padding: 12px 18px; }
+  .main > :not(.left) { grid-column: 2; grid-row: 1 / 3; min-height: 0; min-width: 0; }
+  .detailFooter { grid-column: 1; grid-row: 2; }
+  .artwork { width: min(100%, 30vw, max(120px, calc(100vh - 410px))); }
+  .meta { margin-top: 12px; }
+}
+@media (max-width: 780px) {
+  .container.splitLayout { grid-template-columns: minmax(220px, 43%) minmax(0, 1fr); column-gap: 12px; padding-inline: 12px; }
+}
+@media (max-width: 590px) {
+  .container.splitLayout { display: flex; padding: 0; }
+  .container.splitLayout .main { display: flex; margin: 0 12px; gap: 12px; }
+  .container.splitLayout .main > .left { flex: 0 0 40%; padding: 8px; }
+}
+
 </style>

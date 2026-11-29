@@ -5,6 +5,16 @@
 //- 右组: 音效/倍速/音量/播放模式/收藏)
 div(:class="$style.footerLeftControlBtns")
   template(v-if="part === 'all' || part === 'left'")
+    button(data-artwork-mode-toggle :class="$style.footerLeftControlBtn" :aria-label="nextArtworkTitle" :title="nextArtworkTitle" :aria-pressed="isSquareArtwork" @click="toggleArtworkMode")
+      svg(v-if="isSquareArtwork" viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true")
+        circle(cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2")
+        circle(cx="12" cy="12" r="2.5" fill="currentColor")
+      svg(v-else viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true")
+        rect(x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2")
+    button(data-detail-layout-toggle :class="$style.footerLeftControlBtn" :aria-label="nextLayoutTitle" :title="nextLayoutTitle" :aria-pressed="isSplitLayout" @click="toggleLayout")
+      svg(viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true")
+        rect(x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7")
+        path(:d="isSplitLayout ? 'M3 16h18' : 'M11 4v16'" fill="none" stroke="currentColor" stroke-width="1.7")
     button(:class="[$style.footerLeftControlBtn, $style.lrcBtn]" :aria-label="toggleDesktopLyricBtnTitle" @click="toggleDesktopLyric" @contextmenu="toggleLockDesktopLyric")
       svg(v-show="appSetting['desktopLyric.enable']" version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" height="125%" viewBox="0 0 512 512" space="preserve")
         use(xlink:href="#icon-desktop-lyric-on")
@@ -42,7 +52,7 @@ div(:class="$style.footerLeftControlBtns")
 </template>
 
 <script>
-import { ref } from '@common/utils/vueTools'
+import { ref, computed } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
 
 import {
@@ -58,7 +68,7 @@ import useNextTogglePlay from '@renderer/utils/compositions/useNextTogglePlay'
 import useToggleDesktopLyric from '@renderer/utils/compositions/useToggleDesktopLyric'
 import { dialog } from '@renderer/plugins/Dialog'
 import { setMediaDeviceId } from '@renderer/plugins/player'
-import { appSetting, saveMediaDeviceId, setEnableAudioVisualization } from '@renderer/store/setting'
+import { appSetting, updateSetting, saveMediaDeviceId, setEnableAudioVisualization } from '@renderer/store/setting'
 
 export default {
   props: {
@@ -71,6 +81,12 @@ export default {
   },
   setup() {
     const t = useI18n()
+    const isSquareArtwork = computed(() => appSetting['playDetail.artworkMode'] === 'square')
+    const isSplitLayout = computed(() => appSetting['playDetail.layout'] === 'split')
+    const nextArtworkTitle = computed(() => t(isSquareArtwork.value ? 'setting__play_detail_artwork_disc' : 'setting__play_detail_artwork_square'))
+    const nextLayoutTitle = computed(() => t(isSplitLayout.value ? 'ui_detail_layout_standard' : 'ui_detail_layout_split'))
+    const toggleArtworkMode = () => { updateSetting({ 'playDetail.artworkMode': isSquareArtwork.value ? 'disc' : 'square' }) }
+    const toggleLayout = () => { updateSetting({ 'playDetail.layout': isSplitLayout.value ? 'standard' : 'split' }) }
 
     const toggleVisibleComment = () => {
       setShowPlayComment(!isShowPlayComment.value)
@@ -105,6 +121,12 @@ export default {
 
     return {
       appSetting,
+      isSquareArtwork,
+      isSplitLayout,
+      nextArtworkTitle,
+      nextLayoutTitle,
+      toggleArtworkMode,
+      toggleLayout,
       detailView,
       toggleDetailView,
       isShowPlayComment,

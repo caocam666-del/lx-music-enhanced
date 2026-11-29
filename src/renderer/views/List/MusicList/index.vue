@@ -1,5 +1,10 @@
 <template>
-  <div :class="$style.list">
+  <div :class="[$style.list, { [$style.heroCollapsed]: heroCollapsed }]" @scroll.capture="handleListViewportScroll">
+    <header :class="$style.playlistHeader" :inert="heroCollapsed">
+      <div :class="$style.playlistMark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h11M4 9h11M4 13h7M15 18V7l6-1v10M15 18a2 2 0 1 1-2-2 2 2 0 0 1 2 2Zm6-2a2 2 0 1 1-2-2 2 2 0 0 1 2 2Z" /></svg></div>
+      <div :class="$style.playlistHeading"><p>{{ $t('song_list') }}<span v-if="playlistSource"> · {{ playlistSource }}</span></p><h2 :title="playlistTitle">{{ playlistTitle }}</h2><span :class="$style.playlistCount">{{ $t('ui_playlist_track_count', { count: list.length }) }}</span></div>
+      <button type="button" :class="$style.playPlaylist" :disabled="!list.length" :aria-label="$t('list__play')" @click="handlePlayMusic(0, true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z" /></svg><span>{{ $t('list__play') }}</span></button>
+    </header>
     <!-- Luminous Harmonic: 歌单内工具行 — 搜索栏 + 定位当前播放歌曲 -->
     <div v-show="list.length" :class="$style.toolbar">
       <div :class="$style.searchBox">
@@ -131,7 +136,7 @@
 
 <script>
 /* eslint-disable @typescript-eslint/no-unused-vars -- pug 模板中使用的变量/函数 eslint 无法检测 */
-import { computed, ref } from '@common/utils/vueTools'
+import { computed, ref, watch } from '@common/utils/vueTools'
 import { lazyPicDirective } from '@renderer/utils/lazyPic'
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
@@ -154,7 +159,9 @@ import { appSetting } from '@renderer/store/setting'
 import { isPlay } from '@renderer/store/player/state' // eslint-disable-line
 import { togglePlay } from '@renderer/core/player/action'
 import { addListMusics } from '@renderer/store/list/action'
-import { loveList } from '@renderer/store/list/state'
+import { loveList, defaultList, userLists } from '@renderer/store/list/state'
+import { sourceNames } from '@renderer/store'
+import { useI18n } from '@renderer/plugins/i18n'
 import { dialog } from '@renderer/plugins/Dialog'
 export default {
   name: 'MusicList',
@@ -176,6 +183,24 @@ export default {
   emits: ['show-menu'],
   setup(props, { emit }) {
     const actionButtonsVisible = appSetting['list.actionButtonsVisible']
+    const t = useI18n()
+    const heroCollapsed = ref(false)
+    const handleListViewportScroll = (event) => {
+      if (!event.target?.classList?.contains('scroll')) return
+      if (event.target.scrollTop > 40) heroCollapsed.value = true
+      else if (event.target.scrollTop <= 4) heroCollapsed.value = false
+    }
+    watch(() => props.listId, () => { heroCollapsed.value = false })
+    const currentPlaylist = computed(() => props.listId === defaultList.id ? defaultList : props.listId === loveList.id ? loveList : userLists.find(item => item.id === props.listId))
+    const playlistTitle = computed(() => {
+      const entry = currentPlaylist.value
+      if (!entry) return t('my_list')
+      return entry.id === defaultList.id || entry.id === loveList.id ? t(entry.name) : entry.name
+    })
+    const playlistSource = computed(() => {
+      const source = currentPlaylist.value?.source
+      return source ? sourceNames.value[source] ?? source : ''
+    })
 
     let scrollIndex = null
     let isAnimation = false
@@ -453,6 +478,10 @@ export default {
       handleRestoreScroll,
 
       actionButtonsVisible,
+      playlistTitle,
+      heroCollapsed,
+      handleListViewportScroll,
+      playlistSource,
 
       isShowMusicToggleModal,
       selectedToggleMusicInfo,
@@ -469,7 +498,13 @@ export default {
 .list {
   overflow: hidden;
   height: 100%;
-  flex: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ui-border);
+  border-radius: calc(var(--lx-radius, 12px) * 1.6667);
+  background: var(--ui-panel, var(--color-content-background));
+  padding: 20px 16px 12px;
+  flex: 1 1 0;
   display: flex;
   flex-flow: column nowrap;
 
@@ -477,7 +512,7 @@ export default {
   :global(.list-item) {
     background: transparent;
     box-shadow: none;
-    border-radius: 8px;
+    border-radius: var(--lx-radius, 12px);
     display: flex;
     flex-flow: row nowrap;
     align-items: center;
@@ -487,12 +522,13 @@ export default {
     transition: background-color 280ms cubic-bezier(0.4, 0, 0.2, 1), border-color 280ms cubic-bezier(0.4, 0, 0.2, 1), color 280ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
     border: 1px solid transparent;
 
-    &:hover:not(.active) {
+    &:global(.selected) { background: var(--ui-selected); border-color: color-mix(in srgb, var(--color-primary) 22%, transparent); }
+    &:hover:not(:global(.active)) {
       background: color-mix(in srgb, var(--color-font) 4%, transparent);
       transform: none;
     }
     // 当前播放行: 主色 8% 胶囊 + 主色 35% 描边 + 歌名主色 (Pure-music AudioTile)
-    &.active {
+    &:global(.active) {
       background: color-mix(in srgb, var(--color-primary) 8%, transparent);
       border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
       color: var(--color-primary);
@@ -518,7 +554,7 @@ export default {
   flex: none;
   width: calc(var(--ui-row-height, 56px) - 12px);
   height: calc(var(--ui-row-height, 56px) - 12px);
-  border-radius: 8px;
+  border-radius: calc(var(--lx-radius, 12px) * .75);
   overflow: hidden;
   background: color-mix(in srgb, var(--color-font) 8%, transparent);
 }
@@ -615,11 +651,23 @@ export default {
   color: var(--color-font-label);
 }
 .buttons {
+  opacity: .28;
+  transition: opacity .16s;
   flex: none;
   display: flex;
   align-items: center;
 }
+.playlistHeader { max-height: 140px; opacity: 1; overflow: hidden; transform: translateY(0); transition: max-height .2s ease, padding .2s ease, opacity .16s ease, transform .2s ease; display: flex; align-items: center; gap: 16px; padding: 0 4px 22px; flex: none; min-width: 0; }
+.heroCollapsed .playlistHeader { max-height: 0; padding-bottom: 0; opacity: 0; transform: translateY(-16px); pointer-events: none; }
+.playlistMark { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: calc(var(--lx-radius, 12px) * 1.3333); background: linear-gradient(140deg, var(--ui-selected), var(--ui-hover)); color: var(--color-primary); svg { width: 33px; height: 33px; fill: none; stroke: currentColor; stroke-width: 1.25; } }
+.playlistHeading { flex: 1; min-width: 0; p { font-size: 11px; color: var(--ui-muted, var(--color-font-label)); line-height: 1.5; } h2 { font-size: 24px; font-weight: 700; line-height: 1.4; margin: 2px 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: -.025em; } }
+.playlistCount { font-size: 11px; color: var(--ui-muted, var(--color-font-label)); font-variant-numeric: tabular-nums; }
+.playPlaylist { display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px; flex: none; border: 0; border-radius: var(--lx-radius, 12px); color: var(--color-primary-font, #fff); background: var(--color-primary); cursor: pointer; font-size: 12px; svg { width: 16px; height: 16px; fill: currentColor; } &:disabled { opacity: .45; cursor: default; } &:hover:not(:disabled) { filter: brightness(1.08); } }
+.list :global(.list-item):hover .buttons, .list :global(.list-item):focus-within .buttons { opacity: 1; }
+@media (max-width: 650px) { .list { padding: 16px 8px 8px; } .playlistHeader { gap: 10px; padding-bottom: 16px; } .playlistMark { width: 48px; height: 48px; } .playlistHeading h2 { font-size: 20px; } .playPlaylist { width: 36px; height: 36px; padding: 10px; span { display: none; } } .interval { font-size: 11px; } }
+@media (hover: none) { .buttons { opacity: 1; } }
 .toolbar {
+  position: sticky; top: 0; z-index: 3;
   flex: none;
   display: flex;
   align-items: center;
@@ -715,4 +763,5 @@ export default {
   }
 }
 
+@media (prefers-reduced-motion: reduce) { .playlistHeader { transition: none; } }
 </style>

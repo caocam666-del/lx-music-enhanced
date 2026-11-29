@@ -429,6 +429,9 @@ export default {
     const handleResetIslandPosition = () => {
       updateSetting({
         'desktopLyric.island.dock': 'top',
+        'desktopLyric.island.displayId': null,
+        'desktopLyric.island.offsetX': null,
+        'desktopLyric.island.offsetY': null,
         'desktopLyric.x': null,
         'desktopLyric.y': null,
       })
