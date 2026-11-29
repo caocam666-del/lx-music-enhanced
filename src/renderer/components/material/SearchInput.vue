@@ -6,6 +6,7 @@
           ref="dom_input"
           v-model.trim="text"
           :placeholder="placeholder"
+          data-focus-ring="container"
           @focus="handleFocus"
           @blur="handleBlur"
           @input="$emit('update:modelValue', text)"

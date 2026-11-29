@@ -29,7 +29,11 @@
       <div :class="$style.sectionHeading"><h2 id="home-collections">{{ $t('ui_home_collections') }}</h2><router-link to="/list">{{ $t('my_list') }} →</router-link></div>
       <div :class="$style.collections">
         <router-link v-for="(item, index) in collections" :key="item.id" :to="{ path: '/list', query: { id: item.id } }" :class="$style.collection">
-          <span :class="$style.collectionArt" :style="{ '--tile-hue': String((index * 47 + 210) % 360) }"><span>{{ item.name.slice(0, 1) }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 9 6-9 6Z" /></svg></span>
+          <span :class="$style.collectionArt" :style="{ '--tile-hue': String((index * 47 + 210) % 360) }">
+            <img v-if="collectionCovers[item.id]" :key="collectionCovers[item.id]" :src="collectionCovers[item.id]" alt="" decoding="async" @error="collectionCovers[item.id] = ''">
+            <span v-else aria-hidden="true">♪</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 9 6-9 6Z" /></svg>
+          </span>
           <strong :title="item.name">{{ item.name }}</strong>
         </router-link>
       </div>
@@ -38,7 +42,9 @@
 </template>
 
 <script setup>
-import { computed } from '@common/utils/vueTools'
+import { computed, reactive, watch, onBeforeUnmount } from '@common/utils/vueTools'
+import { getListMusics } from '@renderer/store/list/action'
+import { getPicPath } from '@renderer/core/music'
 import { musicInfo } from '@renderer/store/player/state'
 import { setShowPlayerDetail } from '@renderer/store/player/action'
 import { userLists, loveList, defaultList } from '@renderer/store/list/state'
@@ -49,6 +55,45 @@ const collections = computed(() => [
   { id: defaultList.id, name: t(defaultList.name) },
   ...userLists.slice(0, 10),
 ])
+const collectionCovers = reactive({})
+let coverRevision = 0
+let refreshTimer
+const refreshCollectionCovers = async() => {
+  const revision = ++coverRevision
+  const ids = collections.value.map(item => item.id)
+  let cursor = 0
+  const loadNext = async() => {
+    while (cursor < ids.length) {
+      if (revision !== coverRevision) return
+      const id = ids[cursor++]
+      try {
+        const songs = await getListMusics(id)
+        if (revision !== coverRevision) return
+        const first = songs[0]
+        collectionCovers[id] = first?.meta.picUrl ?? ''
+        if (!first || collectionCovers[id]) continue
+        const url = await getPicPath({ musicInfo: first })
+        if (revision === coverRevision && songs[0]?.id === first.id) collectionCovers[id] = url || ''
+      } catch {
+        if (revision === coverRevision) collectionCovers[id] = ''
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, ids.length) }, loadNext))
+}
+const scheduleCoverRefresh = () => {
+  clearTimeout(refreshTimer)
+  // Invalidate in-flight work immediately; the new queue starts after batched list events.
+  ++coverRevision
+  refreshTimer = setTimeout(() => { void refreshCollectionCovers() }, 100)
+}
+watch(() => collections.value.map(item => item.id), scheduleCoverRefresh, { immediate: true })
+window.app_event.on('myListUpdate', scheduleCoverRefresh)
+onBeforeUnmount(() => {
+  ++coverRevision
+  clearTimeout(refreshTimer)
+  window.app_event.off('myListUpdate', scheduleCoverRefresh)
+})
 const shortcuts = [
   { path: '/search', label: 'search', icon: '#icon-search-2', viewBox: '0 0 425.2 425.2' },
   { path: '/songList/list', label: 'song_list', icon: '#icon-album', viewBox: '0 0 425.2 425.2' },
@@ -92,6 +137,7 @@ const shortcuts = [
   position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--ui-radius); overflow: hidden;
   background: linear-gradient(145deg, hsl(var(--tile-hue) 46% 58%), hsl(calc(var(--tile-hue) + 36) 48% 32%));
   color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / .08); font-size: 48px; font-weight: 600;
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
   svg { position: absolute; bottom: 12px; right: 12px; width: 30px; height: 30px; fill: currentColor; opacity: 0; transition: opacity .18s; }
   .collection:hover & svg { opacity: 1; }
 }

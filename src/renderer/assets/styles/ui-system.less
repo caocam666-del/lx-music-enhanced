@@ -52,7 +52,7 @@ html[data-ui-density='compact'] {
   &:hover { background: var(--ui-selected); border-color: var(--color-primary); }
   &:disabled { cursor: default; opacity: .5; }
 }
-#root :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+#root :is(button, a, input, select, textarea, [tabindex]):not([data-focus-ring='container']):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }

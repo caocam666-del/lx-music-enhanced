@@ -6,7 +6,7 @@ transition(
   :enter-active-class="detailEnterActive" :enter-from-class="detailEnterFrom"
   :leave-active-class="detailLeaveActive" :leave-to-class="detailLeaveTo"
   @before-enter="handleDetailBeforeEnter" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
-  .container(v-if="isShowPlayerDetail" :class="{ fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
+  .container(v-if="isShowPlayerDetail" data-player-detail :class="{ fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
     DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="appSetting['playDetail.flowMode']")
     //- Luminous Harmonic: 兜底"X 关闭"按钮, 永远可见 (不依赖 visibled), z-index 高于容器
@@ -17,7 +17,7 @@ transition(
       .left
         // 封面（圆形保留 + 转动 + 换歌过渡）
         .artworkStage
-          .artwork(ref="artworkRef" :class="{ [$style.artworkSquare]: isSquareArtwork }" class="coverTransition")
+          .artwork(ref="artworkRef" :class="{ artworkSquare: isSquareArtwork }" class="coverTransition")
             img.img(
               v-if="musicInfo.pic"
               :src="musicInfo.pic"
