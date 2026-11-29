@@ -4,11 +4,11 @@
     <div :class="$style.list">
       <!-- Luminous Harmonic: 列表内工具行 — 搜索栏 + 定位当前播放歌曲 (与我的列表统一) -->
       <div v-if="!$slots.header" v-show="list.length && !noItem" :class="$style.toolbar">
-        <div :class="$style.searchBox">
+        <div :class="$style.searchBox" data-search-glass>
           <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
             <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
           </svg>
-          <input v-model="filterKey" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
+          <input v-model="filterKey" data-focus-ring="container" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
           <button v-show="filterKey" :class="$style.clearBtn" type="button" :aria-label="$t('setting__search_clear')" @click="filterKey = ''">
             <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
               <use xlink:href="#icon-close" />
@@ -27,11 +27,11 @@
             <template v-if="$slots.header" #header><slot name="header" /></template>
             <template v-if="$slots.header" #sticky>
               <div v-show="list.length && !noItem" :class="$style.toolbar">
-                <div :class="$style.searchBox">
+                <div :class="$style.searchBox" data-search-glass>
                   <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                     <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
                   </svg>
-                  <input v-model="filterKey" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
+                  <input v-model="filterKey" data-focus-ring="container" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
                   <button v-show="filterKey" :class="$style.clearBtn" type="button" :aria-label="$t('setting__search_clear')" @click="filterKey = ''">
                     <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                       <use xlink:href="#icon-close" />
@@ -98,11 +98,11 @@
             <template v-if="$slots.header" #header><slot name="header" /></template>
             <template v-if="$slots.header" #sticky>
               <div v-show="list.length && !noItem" :class="$style.toolbar">
-                <div :class="$style.searchBox">
+                <div :class="$style.searchBox" data-search-glass>
                   <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                     <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z" />
                   </svg>
-                  <input v-model="filterKey" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
+                  <input v-model="filterKey" data-focus-ring="container" type="text" :placeholder="$t('list__search_tip')" :aria-label="$t('list__search')">
                   <button v-show="filterKey" :class="$style.clearBtn" type="button" :aria-label="$t('setting__search_clear')" @click="filterKey = ''">
                     <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" space="preserve">
                       <use xlink:href="#icon-close" />

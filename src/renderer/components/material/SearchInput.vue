@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.container">
-    <div :class="[$style.search, {[$style.active]: focus}, {[$style.big]: big}, {[$style.small]: small}]">
-      <div :class="$style.form">
+    <div data-search-shell :class="[$style.search, {[$style.active]: focus}, {[$style.big]: big}, {[$style.small]: small}]">
+      <div :class="$style.form" data-search-glass>
         <input
           ref="dom_input"
           v-model.trim="text"
@@ -32,7 +32,7 @@
           </slot>
         </button>
       </div>
-      <div v-if="list" :class="$style.list" :style="listStyle">
+      <div v-if="list" v-show="visibleList && list.length" data-search-suggestions :class="$style.list" :style="listStyle">
         <ul ref="dom_list" @mouseleave="selectIndex = -1">
           <li
             v-for="(item, index) in list"

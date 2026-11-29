@@ -1,10 +1,10 @@
 <template>
   <teleport to="#view">
-    <div v-show="isShow" ref="dom_container" :class="$style.container">
-      <div v-show="visible" :class="$style.search">
-        <div :class="$style.form">
+    <div v-show="isShow && visible" ref="dom_container" :class="$style.container">
+      <div v-show="visible" data-search-shell :class="$style.search">
+        <div :class="$style.form" data-search-glass>
           <input
-            ref="dom_input" v-model.trim="text" class="ignore-esc" :placeholder="placeholder" @input="handleDelaySearch"
+            ref="dom_input" v-model.trim="text" data-focus-ring="container" class="ignore-esc" :placeholder="placeholder" @input="handleDelaySearch"
             @keydown.arrow-down.arrow-up.prevent @keyup.arrow-down.prevent.exact="handleKeyDown" @keyup.arrow-up.prevent.exact="handleKeyUp"
             @keyup.enter="handleTemplistClick(selectIndex)"
             @keyup.escape.prevent.exact="handleKeyEsc" @keydown.control.prevent="handle_key_mod_down" @keydown.meta.prevent="handle_key_mod_down"
@@ -18,7 +18,7 @@
             </slot>
           </button>
         </div>
-        <div v-if="resultList" ref="dom_scrollContainer" class="scroll" :class="$style.list" :style="listStyle">
+        <div v-if="resultList" v-show="resultList.length" ref="dom_scrollContainer" data-search-suggestions class="scroll" :class="$style.list" :style="listStyle">
           <ul ref="dom_list">
             <li v-for="(item, index) in resultList" :key="item.songmid" :class="selectIndex === index ? $style.select : null" @mouseenter="selectIndex = index" @click="handleTemplistClick(index)">
               <div :class="$style.img" />

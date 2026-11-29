@@ -1,5 +1,6 @@
 <template>
   <div :class="$style.container">
+    <div :class="$style.topline" data-playlist-back><button type="button" :class="$style.backButton" @click="handleBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg>{{ $t('back') }}</button></div>
     <div :class="$style.list">
       <material-online-list
         ref="listRef" :page="listDetailInfo.page" :limit="listDetailInfo.limit" :total="listDetailInfo.total"
@@ -7,7 +8,6 @@
         @play-list="handlePlayList" @toggle-page="togglePage"
       >
         <template #header>
-          <div :class="$style.topline"><button type="button" :class="$style.backButton" @click="handleBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg>{{ $t('back') }}</button></div>
           <section :class="$style.hero" :aria-label="listDetailInfo.info.name || $t('song_list')">
             <div :class="$style.artwork">
               <svg v-if="!heroCover || coverFailed" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" /></svg>
@@ -187,7 +187,7 @@ export default {
 
 <style lang="less" module>
 .container { height: 100%; min-width: 0; padding: var(--ui-space, 24px); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
-.topline { flex: none; margin-bottom: 14px; }
+.topline { flex: none; margin-bottom: 14px; position: relative; z-index: 5; isolation: isolate; }
 .backButton { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 8px 0 0; border: 0; border-radius: 9px; background: transparent; color: var(--ui-muted, var(--color-font-label)); font: inherit; font-size: 12px; cursor: pointer; svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } &:hover { color: var(--color-primary); } }
 .hero { flex: none; min-width: 0; display: flex; align-items: center; gap: clamp(20px, 3vw, 36px); padding: 24px; margin-bottom: 20px; border: 1px solid var(--ui-border, var(--glass-stroke)); border-radius: 20px; background: linear-gradient(115deg, var(--ui-selected, var(--color-content-background)), var(--ui-panel, var(--color-content-background))); }
 .artwork { position: relative; flex: none; width: clamp(120px, 17vw, 190px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--color-primary) 12%, var(--color-content-background)); box-shadow: 0 12px 30px rgb(0 0 0 / .12); img { width: 100%; height: 100%; object-fit: cover; } svg { width: 42%; height: 42%; fill: none; stroke: var(--color-primary); stroke-width: 1; opacity: .65; } }

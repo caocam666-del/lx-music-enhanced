@@ -7,7 +7,7 @@
     style="outline: none; height: 100%; overflow-y: auto; position: relative; display: block; contain: strict;"
   >
     <div v-if="$slots.header" ref="dom_header" data-virtual-header style="display: flow-root;"><slot name="header" /></div>
-    <div v-if="$slots.sticky" ref="dom_sticky" data-virtual-sticky style="position: sticky; top: 0; z-index: 4; display: flow-root; background: var(--color-content-background);"><slot name="sticky" /></div>
+    <div v-if="$slots.sticky" ref="dom_sticky" data-virtual-sticky style="position: sticky; top: 0; z-index: 4; display: flow-root; background: transparent;"><slot name="sticky" /></div>
     <component :is="contentEl" :class="contentClass" :style="contentStyle">
       <div v-for="item in views" :key="item.key" :class="item.cls" :style="item.style" @animationend="handleRowAnimationEnd(item, $event)">
         <slot name="default" v-bind="{ item: item.item, index: item.index, visible: item.visible }" />

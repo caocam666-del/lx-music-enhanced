@@ -56,6 +56,47 @@ html[data-ui-density='compact'] {
   outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }
+// One floating glass surface per search field. Text input and clear/search
+// buttons never draw their own inner ring; keyboard focus stays on the frame.
+#root [data-search-glass] {
+  border: 1px solid color-mix(in srgb, var(--color-font) 18%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 14%, transparent);
+  background-clip: padding-box;
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / .10), inset 0 1px 0 rgb(255 255 255 / .14);
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  &:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 32%, transparent), 0 8px 24px rgb(0 0 0 / .12);
+  }
+  input {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    color: var(--color-font);
+  }
+  :is(input, button):focus-visible { outline: none; box-shadow: none; }
+}
+#root [data-search-shell] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow: visible;
+}
+#root [data-search-suggestions] {
+  margin-top: 8px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 70%, transparent);
+  backdrop-filter: blur(24px) saturate(135%);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .16);
+}
 @media (max-width: 900px) { :root { --ui-space: 16px; } }
 @media (prefers-reduced-motion: reduce) {
   #root *, #root *::before, #root *::after {

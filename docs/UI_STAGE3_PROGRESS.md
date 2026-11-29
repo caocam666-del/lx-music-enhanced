@@ -50,6 +50,14 @@
 - 额外修复启动迁移：原逻辑在persisted存在时丢弃migrateSetting结果。现在从最新已提交快照迁移，并通过merge跳过undefined，保留0/false/default值与并发新修改；隐藏启动tray安全在merge后应用。真实迁移代码单测 `test-setting-store.cjs`通过，主进程生产构建exit0。
 - 本轮最终滚动/抽屉源码ESLint通过，主渲染器生产构建exit0。
 
+## 统一悬浮玻璃搜索与固定返回（最新要求）
+
+- 顶部主搜索、在线歌曲搜索、我的列表歌曲搜索、设置搜索、Ctrl+F旧浮动搜索均使用data-search-glass共享外框：14%主题表面染色、20px背景模糊、独立阴影与14px圆角。
+- 聚焦仅通过外框focus-within画3px外晕；内部input/button不再叠outline/box-shadow，输入背景透明。旧搜索整体外壳去底板，建议列表分离为8px间距的独立玻璃浮层；空建议不留边框残线。
+- 吸顶工具栏本身背景透明，不用整块底板与搜索框相粘连。
+- 按最新要求把返回区从虚拟header移出，独立占据页面顶部空间；封面/简介仍自然滚动，歌曲搜索仍吸顶。实测backFixed/backHit/backOutsideScroll全true，滚动时返回按钮坐标不变且命中仍是返回按钮。
+- `test-search-glass.cjs`已在实际页面覆盖所有五类搜索入口，计算样式均为alpha0.14+blur20px、内部outline:none/boxShadow:none、外框3px高亮。`test-playlist-sticky.cjs`验证虚拟行和固定返回几何仍正确。
+
 ## 仍待完成（不得视为交付完成）
 
 - 真实 Electron 鼠标点击所有详情入口、过渡和关闭的验证。

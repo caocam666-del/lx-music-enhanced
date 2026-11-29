@@ -5,7 +5,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.5 2.2-1.8 1-2.2-.6-2 3.4L5 9.6v2.1l-1.5 1.6 2 3.4 2.2-.6 1.8 1L10 20h4l.5-2.2 1.8-1 2.2.6 2-3.4-1.5-1.6v-2L20.5 8l-2-3.4-2.2.6-1.8-1L14 2h-4Zm2 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z" /></svg>
         <h1>{{ $t('setting') }}</h1>
       </div>
-      <div :class="$style.searchField">
+      <div :class="$style.searchField" data-search-glass>
         <svg viewBox="0 0 32 32" aria-hidden="true"><use xlink:href="#icon-search" /></svg>
         <input
           ref="searchRef" v-model.trim="settingQuery" type="search" data-focus-ring="container"
