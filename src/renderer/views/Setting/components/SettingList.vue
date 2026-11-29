@@ -2,6 +2,9 @@
 dt#list {{ $t('setting__list') }}
 dd
   .gap-top
+    base-checkbox(id="setting_list_local_cover_online" :model-value="appSetting['list.localCoverOnline']" :label="$t('setting__list_local_cover_online')" @update:model-value="updateSetting({'list.localCoverOnline': $event})")
+    p.p {{ $t('setting__list_local_cover_online_tip') }}
+  .gap-top
     base-checkbox(id="setting_list_actionButtonsVisible_enable" :model-value="appSetting['list.actionButtonsVisible']" :label="$t('setting__list_action_btn')" @update:model-value="updateSetting({'list.actionButtonsVisible': $event})")
   .gap-top
     base-checkbox(id="setting_list_showSource_enable" :model-value="appSetting['list.isShowSource']" :label="$t('setting__list_source')" @update:model-value="updateSetting({'list.isShowSource': $event})")

@@ -4,6 +4,7 @@
  */
 import musicSdk from '@renderer/utils/musicSdk'
 import { toOldMusicInfo } from '@common/utils/tools'
+import { appSetting } from '@renderer/store/setting'
 
 const CACHE_LIMIT = 500
 const PENDING_LIMIT = 128
@@ -17,17 +18,19 @@ interface PicCacheEntry {
 }
 interface PicOptions {
   priority?: number
+  onResolved?: (url: string) => void
   isCurrent?: () => boolean
 }
 interface PicConsumer {
-  musicInfo: LX.Music.MusicInfoOnline
-  meta: LX.Music.MusicInfoOnline['meta']
+  musicInfo: LX.Music.MusicInfo
+  meta: LX.Music.MusicInfo['meta']
   isCurrent: () => boolean
+  onResolved?: (url: string) => void
 }
 interface PicTask {
   key: string
   priority: number
-  consumers: Map<LX.Music.MusicInfoOnline, PicConsumer>
+  consumers: Map<LX.Music.MusicInfo, PicConsumer>
   run: () => Promise<unknown>
 }
 
@@ -37,7 +40,7 @@ const queue: PicTask[] = []
 let active = 0
 let scheduled = false
 
-const cacheKey = (musicInfo: LX.Music.MusicInfoOnline) => `${musicInfo.source}_${musicInfo.id}_${musicInfo.meta.songId}`
+const cacheKey = (musicInfo: LX.Music.MusicInfo) => `${musicInfo.source}_${musicInfo.id}_${musicInfo.meta.songId}${musicInfo.source === 'local' ? `_${String(appSetting['list.localCoverOnline'])}` : ''}`
 const isCurrentConsumer = (consumer: PicConsumer, key: string) => consumer.isCurrent() &&
   consumer.musicInfo.meta === consumer.meta && cacheKey(consumer.musicInfo) === key && !consumer.meta.picUrl
 
@@ -66,12 +69,15 @@ const flushQueue = () => {
     }
     active++
     void Promise.resolve().then(task.run).then((value: unknown) => {
-      return typeof value == 'string' && /^https?:\/\//.test(value) ? value : null
+      return typeof value == 'string' && /^(https?:\/\/|data:image\/|blob:)/.test(value) ? value : null
     }, () => null).then(url => {
       setCache(task.key, url)
       if (!url) return
       for (const consumer of task.consumers.values()) {
-        if (isCurrentConsumer(consumer, task.key)) consumer.meta.picUrl = url
+        if (isCurrentConsumer(consumer, task.key)) {
+          consumer.meta.picUrl = url
+          consumer.onResolved?.(url)
+        }
       }
     }).finally(() => {
       pending.delete(task.key)
@@ -82,8 +88,12 @@ const flushQueue = () => {
 }
 
 /** Keep the one-argument call compatible with existing music-list directives. */
-export const loadLazyPic = (musicInfo: LX.Music.MusicInfoOnline, options: PicOptions = {}): void => {
-  if (!musicInfo?.meta || musicInfo.meta.picUrl) return
+export const loadLazyPic = (musicInfo: LX.Music.MusicInfo, options: PicOptions = {}): void => {
+  if (!musicInfo?.meta) return
+  if (musicInfo.meta.picUrl) {
+    options.onResolved?.(musicInfo.meta.picUrl)
+    return
+  }
   const isCurrent = options.isCurrent ?? (() => true)
   if (!isCurrent()) return
   const key = cacheKey(musicInfo)
@@ -92,13 +102,16 @@ export const loadLazyPic = (musicInfo: LX.Music.MusicInfoOnline, options: PicOpt
     picCache.delete(key)
     if (cached.expires > Date.now()) {
       picCache.set(key, cached) // LRU: a read makes the entry most recently used.
-      if (cached.url) musicInfo.meta.picUrl = cached.url
+      if (cached.url) {
+        musicInfo.meta.picUrl = cached.url
+        options.onResolved?.(cached.url)
+      }
       return
     }
   }
 
   const sourceApi = (musicSdk as Record<string, { getPic?: (info: ReturnType<typeof toOldMusicInfo>) => Promise<unknown> }>)[musicInfo.source]
-  if (!sourceApi?.getPic) return
+  if (musicInfo.source !== 'local' && !sourceApi?.getPic) return
   const priority = options.priority ?? 1
   let task = pending.get(key)
   if (!task) {
@@ -114,12 +127,17 @@ export const loadLazyPic = (musicInfo: LX.Music.MusicInfoOnline, options: PicOpt
       pending.delete(queue[victim].key)
       queue.splice(victim, 1)
     }
-    const oldInfo = toOldMusicInfo(musicInfo)
     task = {
       key,
       priority,
       consumers: new Map(),
-      run: async() => sourceApi.getPic!(oldInfo),
+      run: async() => {
+        if (musicInfo.source === 'local') {
+          const local = await import('@renderer/core/music/local')
+          return local.getPicUrl({ musicInfo, isRefresh: false })
+        }
+        return sourceApi.getPic!(toOldMusicInfo(musicInfo))
+      },
     }
     pending.set(key, task)
     queue.push(task)
@@ -127,7 +145,7 @@ export const loadLazyPic = (musicInfo: LX.Music.MusicInfoOnline, options: PicOpt
   task.priority = Math.min(task.priority, priority)
   // Re-renders replace the subscription instead of adding promise callbacks.
   if (task.consumers.size < PENDING_LIMIT || task.consumers.has(musicInfo)) {
-    task.consumers.set(musicInfo, { musicInfo, meta: musicInfo.meta, isCurrent })
+    task.consumers.set(musicInfo, { musicInfo, meta: musicInfo.meta, isCurrent, onResolved: options.onResolved })
   }
   if (!scheduled) {
     scheduled = true
@@ -136,32 +154,42 @@ export const loadLazyPic = (musicInfo: LX.Music.MusicInfoOnline, options: PicOpt
 }
 
 interface LazyPicBinding {
-  item?: LX.Music.MusicInfoOnline
+  item?: LX.Music.MusicInfo
   visible?: boolean
 }
 
 interface LazyPicElement extends HTMLElement {
-  lxLazyPicItem?: LX.Music.MusicInfoOnline
+  lxLazyPicItem?: LX.Music.MusicInfo
   lxLazyPicAlive?: boolean
 }
 
-const bindLazyPic = (el: LazyPicElement, value: LX.Music.MusicInfoOnline | LazyPicBinding) => {
+const bindLazyPic = (el: LazyPicElement, value: LX.Music.MusicInfo | LazyPicBinding) => {
   const binding = value as LazyPicBinding
-  const item = binding.item ?? (value as LX.Music.MusicInfoOnline)
+  const item = binding.item ?? (value as LX.Music.MusicInfo)
   if (!item?.meta) return
   el.lxLazyPicAlive = true
   el.lxLazyPicItem = item
   loadLazyPic(item, {
     priority: binding.visible === false ? 1 : 0,
     isCurrent: () => el.lxLazyPicAlive === true && el.lxLazyPicItem === item,
+    // Song objects are markRaw in listManage, so a metadata write alone need
+    // not rerender a row. Update the existing image when its consumer resolves.
+    onResolved: url => {
+      if (!el.lxLazyPicAlive || el.lxLazyPicItem !== item) return
+      const image = el.querySelector('img')
+      if (!image) return
+      image.src = url
+      image.style.opacity = '1'
+      image.style.display = ''
+    },
   })
 }
 
 export const lazyPicDirective = {
-  mounted(el: LazyPicElement, binding: { value: LX.Music.MusicInfoOnline | LazyPicBinding }) {
+  mounted(el: LazyPicElement, binding: { value: LX.Music.MusicInfo | LazyPicBinding }) {
     bindLazyPic(el, binding.value)
   },
-  updated(el: LazyPicElement, binding: { value: LX.Music.MusicInfoOnline | LazyPicBinding }) {
+  updated(el: LazyPicElement, binding: { value: LX.Music.MusicInfo | LazyPicBinding }) {
     bindLazyPic(el, binding.value)
   },
   unmounted(el: LazyPicElement) {

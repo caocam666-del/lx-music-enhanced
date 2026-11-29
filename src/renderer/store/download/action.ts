@@ -419,11 +419,12 @@ export const removeDownloadTasks = async(ids: string[]) => {
 
   const idsSet = new Set<string>(ids)
   const newList = downloadList.filter(task => {
+    if (!idsSet.has(task.id)) return true
     if (runingTask.has(task.id)) {
       void window.lx.worker.download.removeTask(task.id)
       runingTask.delete(task.id)
     }
-    return !idsSet.has(task.id)
+    return false
   })
   downloadList.splice(0, downloadList.length)
   arrPush(downloadList, newList)

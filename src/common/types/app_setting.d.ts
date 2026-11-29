@@ -663,6 +663,8 @@ declare global {
        * 是否显示列表操作按钮列
        */
       'list.actionButtonsVisible': boolean
+      /** Allow title/artist/album lookups when a local track has no embedded art. */
+      'list.localCoverOnline': boolean
 
       /**
        * 是否启用下载功能

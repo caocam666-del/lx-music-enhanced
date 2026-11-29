@@ -1,5 +1,6 @@
 import { encodePath } from '@common/utils/common'
 import { updateListMusics } from '@renderer/store/list/action'
+import { appSetting } from '@renderer/store/setting'
 import { saveLyric, saveMusicUrl } from '@renderer/utils/ipc'
 import { getLocalFilePath } from '@renderer/utils/music'
 
@@ -105,20 +106,31 @@ export const getPicUrl = async({ musicInfo, listId, isRefresh, onToggleSource = 
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
 }): Promise<string> => {
   if (!isRefresh) {
-    const pic = await window.lx.worker.main.getMusicFilePic(musicInfo.meta.filePath)
-    if (pic) return pic
-
+    try {
+      const pic = await window.lx.worker.main.getMusicFilePic(musicInfo.meta.filePath)
+      if (pic) return pic
+    } catch {
+      // A missing/unreadable file must not prevent cached art or opted-in lookup.
+    }
     if (musicInfo.meta.picUrl) return musicInfo.meta.picUrl
+  }
+  if (!appSetting['list.localCoverOnline']) return ''
+  // The local-source adapter accepts the legacy song object, including its
+  // path fields. Strip all filesystem identifiers before any online adapter.
+  const lookupInfo: LX.Music.MusicInfoLocal = {
+    ...musicInfo,
+    id: `artwork:${encodeURIComponent(`${musicInfo.name}|${musicInfo.singer}|${musicInfo.meta.albumName}`)}`,
+    meta: { albumName: musicInfo.meta.albumName, songId: '', filePath: '', ext: '' },
   }
 
   try {
-    return await getOnlineOtherSourcePicByLocal(musicInfo).then(({ url }) => {
+    return await getOnlineOtherSourcePicByLocal(lookupInfo).then(({ url }) => {
       return url
     })
   } catch {}
 
   onToggleSource()
-  return getOtherSourceByLocal(musicInfo, async(otherSource) => {
+  return getOtherSourceByLocal(lookupInfo, async(otherSource) => {
     return getOnlineOtherSourcePicUrl({ musicInfos: [...otherSource], onToggleSource, isRefresh }).then(({ url, musicInfo: targetMusicInfo, isFromCache }) => {
       if (listId) {
         musicInfo.meta.picUrl = url

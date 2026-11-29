@@ -36,7 +36,7 @@
                       </svg>
                     </div>
                     <img
-                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
+                      :src="item.meta.picUrl || undefined" :style="{ opacity: item.meta.picUrl ? 1 : 0 }" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                       :class="$style.coverImg" :aria-label="item.name"
                       @error="$event.target.style.display = 'none'"
                     >
@@ -85,7 +85,7 @@
                       </svg>
                     </div>
                     <img
-                      v-if="item.meta.picUrl" :src="item.meta.picUrl" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
+                      :src="item.meta.picUrl || undefined" :style="{ opacity: item.meta.picUrl ? 1 : 0 }" loading="eager" :fetchpriority="visible ? 'high' : 'low'" decoding="async"
                       :class="$style.coverImg" :aria-label="item.name"
                       @error="$event.target.style.display = 'none'"
                     >

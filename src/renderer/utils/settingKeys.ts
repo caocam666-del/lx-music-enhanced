@@ -120,6 +120,7 @@ const searchList: Key[] = [
   'search.isShowHistorySearch',
   'search.isShowHotSearch',
   'list.actionButtonsVisible',
+  'list.localCoverOnline',
   'list.addMusicLocationType',
   'list.isClickPlayList',
   'list.isSaveScrollLocation',
