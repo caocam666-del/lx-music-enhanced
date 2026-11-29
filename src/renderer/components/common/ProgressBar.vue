@@ -305,8 +305,9 @@ export default {
 }
 
 .progressBar2 {
-  // Luminous Harmonic: 详情页打开时跟随 accent (封面/主题色), 关闭回退主色
-  background-color: var(--detail-accent-color, var(--color-primary));
+  // 进度条与播放控件统一使用可读的亮化强调色；原来使用 detail-accent-color，
+  // 在封面取色模式下会比控件暗，造成“控件已换色、进度条仍旧色”。
+  background-color: var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)));
   will-change: transform;
 }
 
