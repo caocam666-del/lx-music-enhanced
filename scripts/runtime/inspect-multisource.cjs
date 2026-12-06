@@ -1,0 +1,1 @@
+const {connect}=require('./ui-session.cjs');(async()=>{const c=await connect();try{console.log(await c.evaluate(`JSON.stringify({hash:location.hash,text:document.body.innerText.slice(0,1200),enabled:window.lxData.appSetting['common.enabledApiSources']})`))}finally{c.close()}})().catch(console.error)

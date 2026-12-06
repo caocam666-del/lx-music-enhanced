@@ -971,5 +971,7 @@
   "setting__global_cover_color_off": "關閉",
   "setting__global_cover_color_soft": "柔和",
   "setting__global_cover_color_strong": "鮮明",
-  "ui_back_to_top": "回到頂部"
+  "ui_back_to_top": "回到頂部",
+  "setting__basic_source_custom": "自訂來源",
+  "setting__basic_source_custom_tip": "勾選的來源會參與播放失敗後的自動換源；不勾選則全部參與。"
 }

@@ -974,5 +974,7 @@
   "setting__global_cover_color_off": "Off",
   "setting__global_cover_color_soft": "Soft",
   "setting__global_cover_color_strong": "Vivid",
-  "ui_back_to_top": "Back to top"
+  "ui_back_to_top": "Back to top",
+  "setting__basic_source_custom": "Custom sources",
+  "setting__basic_source_custom_tip": "Selected sources are used for automatic source switching on playback failure. Select none to include all."
 }

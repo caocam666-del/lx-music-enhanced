@@ -34,6 +34,8 @@ declare global {
        * api id
        */
       'common.apiSource': string
+      /** 逗号分隔的自定义源 ID；为空表示全部参与换源（兼容旧配置） */
+      'common.enabledApiSources': string
 
       /**
        * 音源名称类型，原名、别名

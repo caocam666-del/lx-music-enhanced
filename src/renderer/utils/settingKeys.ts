@@ -39,6 +39,7 @@ const appearance: Key[] = [
 
 const play: Key[] = [
   'common.apiSource',
+  'common.enabledApiSources',
   'player.startupAutoPlay',
   'player.powerSaveBlocker',
   'player.isSavePlayTime',

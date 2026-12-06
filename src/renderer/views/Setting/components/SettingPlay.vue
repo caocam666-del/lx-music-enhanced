@@ -3,7 +3,8 @@ dt#play {{ $t('setting__play') }}
 dd
   h3#basic_source {{ $t('setting__basic_source') }}
   div
-    .gap-top(v-for="item in apiSources" :key="item.id")
+    //- 内置源：主源单选
+    .gap-top(v-for="item in builtinSources" :key="item.id")
       base-checkbox(
         :id="`setting_api_source_${item.id}`" name="setting_api_source"
         need :model-value="appSetting['common.apiSource']" :disabled="item.disabled" :value="item.id" :aria-label="item.label" @update:model-value="updateSetting({'common.apiSource': $event})")
@@ -11,6 +12,15 @@ dd
           | {{ item.name }}
           span(v-if="item.desc" :class="$style.desc") {{ item.desc }}
           span(v-if="item.statusLabel" :class="$style.status") {{ item.statusLabel }}
+    //- 自定义源：可多选，作为自动换源候选
+    template(v-if="customSources.length")
+      h3#basic_source_custom {{ $t('setting__basic_source_custom') }}
+      .p(:class="$style.tip") {{ $t('setting__basic_source_custom_tip') }}
+      .gap-top(v-for="item in customSources" :key="item.id")
+        base-checkbox(
+          :id="`setting_enabled_api_source_${item.id}`"
+          :model-value="isSourceEnabled(item.id)" :label="item.name"
+          @update:model-value="toggleSource(item.id, $event)")
     .p.gap-top
       base-btn.btn(min @click="isShowUserApiModal = true") {{ $t('setting__basic_source_user_api_btn') }}
 dd
@@ -174,6 +184,20 @@ export default {
       ]
     })
 
+    const builtinSources = computed(() => apiSources.value.filter(item => !item.id.startsWith('user_api')))
+    const customSources = computed(() => apiSources.value.filter(item => item.id.startsWith('user_api')))
+    const enabledSourceIds = computed(() => {
+      const raw = appSetting['common.enabledApiSources']
+      return raw?.trim() ? new Set(raw.split(',').map(id => id.trim()).filter(Boolean)) : new Set(userApi.list.map(api => api.id))
+    })
+    const isSourceEnabled = id => enabledSourceIds.value.has(id)
+    const toggleSource = (id, enabled) => {
+      // 空字符串表示全部勾选；首次取消勾选时展开成显式列表
+      const next = new Set(enabledSourceIds.value)
+      if (enabled) next.add(id)
+      else next.delete(id)
+      updateSetting({ 'common.enabledApiSources': [...next].join(',') })
+    }
     const playQualityList = [...TRY_QUALITYS_LIST, '128k'].reverse()
 
     const mediaDevices = ref([])
@@ -254,6 +278,10 @@ export default {
       appSetting,
       updateSetting,
       apiSources,
+      builtinSources,
+      customSources,
+      isSourceEnabled,
+      toggleSource,
       isShowUserApiModal,
       mediaDevices,
       mediaDeviceId,
