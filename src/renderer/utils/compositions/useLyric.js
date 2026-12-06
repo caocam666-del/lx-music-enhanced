@@ -4,7 +4,7 @@ import { play } from '@renderer/core/player/action'
 import { appSetting, updateSetting as saveSetting } from '@renderer/store/setting'
 // import { player as eventPlayerNames } from '@renderer/event/names'
 
-export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offset }) => {
+export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offset, getScrollAnchorRatio = () => 0.38, centerActiveLine = () => false }) => {
   const dom_lyric = ref(null)
   const dom_lyric_text = ref(null)
   const dom_skip_line = ref(null)
@@ -109,7 +109,7 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     cancelScrollFn?.()
     cancelScrollFn = null
     const line = dom_lines[lyric.line]
-    const target = line ? line.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - container.clientHeight * 0.38 : 0
+    const target = line ? line.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop + (centerActiveLine() ? line.clientHeight / 2 : 0) - container.clientHeight * getScrollAnchorRatio() : 0
     const to = Math.max(0, Math.min(container.scrollHeight - container.clientHeight, target))
     const from = container.scrollTop
     if (document.documentElement.classList.contains('disableAnimation') || window.matchMedia('(prefers-reduced-motion: reduce)').matches || duration <= 0) {

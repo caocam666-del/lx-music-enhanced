@@ -10,7 +10,7 @@
       - 控件紧凑化: 封面 40px, 主播放 34px, 间距小
     -->
     <div :class="$style.player">
-      <ProgressVisualizer v-if="playMusicInfo.musicInfo && appSetting['common.playBarVisualization'] !== false" :class="[$style.visualizerBg, { [$style.visualizerPaused]: !isPlay }]" />
+      <ProgressVisualizer v-if="playMusicInfo.musicInfo && appSetting['common.playBarVisualization'] !== false && appSetting['player.audioVisualization']" :class="[$style.visualizerBg, { [$style.visualizerPaused]: !isPlay }]" />
       <!-- 顶部行: 控件主体 -->
       <div :class="$style.topRow">
         <!-- 左段: 方形封面 + 歌名/歌手 + ❤ -->

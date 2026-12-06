@@ -4,7 +4,7 @@
     :style="{ '--progress': `${displayProgress * 100}%` }"
   >
     <ProgressVisualizer
-      v-if="hasMusic && appSetting['common.playBarVisualization'] !== false"
+      v-if="hasMusic && appSetting['common.playBarVisualization'] !== false && appSetting['player.audioVisualization']"
       :visualizer-height="50"
       :class="[$style.visualizer, { [$style.visualizerPaused]: !isPlaying }]"
     />
@@ -19,7 +19,7 @@
     <div v-else :class="$style.rail">
       <div :class="$style.track" />
       <div data-progress-plain-fill :class="$style.fill" />
-      <div :class="$style.starTrail">
+      <div v-if="appSetting['player.audioVisualization'] && isPlaying" :class="$style.starTrail">
         <!-- Luminous Harmonic: 星星粒子改用内联 SVG 四角星 (原为文本 * . 字符, 与全 SVG 图标体系材质不符) -->
         <span
           v-for="(offset, index) in starOffsets"

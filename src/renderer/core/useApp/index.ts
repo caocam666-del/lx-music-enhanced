@@ -15,9 +15,14 @@ import usePlayer from './usePlayer'
 import useSettingSync from './useSettingSync'
 import { useRouter } from '@common/utils/vueRouter'
 import handleListAutoUpdate from './listAutoUpdate'
+import { onBeforeUnmount } from '@common/utils/vueTools'
+import { startStatisticsTracking } from './useStatistics'
 
 
 export default () => {
+  let disposed = false
+  let stopStatistics: (() => void) | undefined
+  onBeforeUnmount(() => { disposed = true; stopStatistics?.() })
   // apiSource.value = appSetting['common.apiSource']
   proxy.enable = appSetting['network.proxy.enable']
   proxy.host = appSetting['network.proxy.host']
@@ -62,7 +67,9 @@ export default () => {
 
     // 初始化我的列表、下载列表等数据
     void initData().then(() => {
+      if (disposed) return
       initPlayer()
+      stopStatistics = startStatisticsTracking()
       handleEnvParams(envParams) // 处理传入的启动参数
       void initDeeplink(envParams)
       void initSyncService()

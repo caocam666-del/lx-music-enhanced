@@ -180,6 +180,7 @@ const defaultSetting: LX.AppSetting = {
   'list.addMusicLocationType': 'top',
   'list.actionButtonsVisible': false,
   'common.playBarColorSource': 'theme',
+  'common.globalCoverColor': 'off',
   'playDetail.layout': 'standard',
   'playDetail.windowControls': 'always',
   'list.localCoverOnline': false,

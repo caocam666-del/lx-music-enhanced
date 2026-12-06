@@ -10,6 +10,7 @@
 >
             <span :class="$style.iconBox">
               <svg v-if="item.name === 'Home'" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.2 12 3l9 7.2V21h-6v-7H9v7H3Z" /></svg>
+              <svg v-else-if="item.name === 'Statistics'" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18v2H3ZM4 12h3v6H4Zm6-7h3v13h-3Zm7 3h3v10h-3Z" /></svg>
               <svg v-else :viewBox="item.viewBox" aria-hidden="true"><use :xlink:href="item.icon" /></svg>
             </span>
             <span :class="$style.label">{{ $t(item.label) }}</span>
@@ -43,6 +44,7 @@ const groups = [
     label: 'ui_library',
     items: [
       { to: '/list', name: 'List', label: 'my_list', icon: '#icon-love', viewBox: '0 0 444.87 391.18' },
+      { to: '/statistics', name: 'Statistics', label: 'ui_statistics', icon: '', viewBox: '0 0 24 24' },
       { to: '/download', name: 'Download', label: 'download', icon: '#icon-download-2', viewBox: '0 0 425.2 425.2' },
     ],
   },

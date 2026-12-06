@@ -20,6 +20,7 @@
             <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
           </svg>
         </button>
+        <common-scroll-to-top-btn @click="scrollToTop" />
       </div>
       <div :class="$style.content">
         <div v-show="$slots.header || (!noItem && displayList.length)" ref="dom_listContent" :class="$style.content">
@@ -43,6 +44,7 @@
                     <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
                   </svg>
                 </button>
+                <common-scroll-to-top-btn @click="scrollToTop" />
               </div>
             </template>
             <template #default="{ item, visible }">
@@ -114,6 +116,7 @@
                     <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
                   </svg>
                 </button>
+                <common-scroll-to-top-btn @click="scrollToTop" />
               </div>
             </template>
             <template #default="{ item, visible }">
@@ -391,8 +394,9 @@ export default {
           break
       }
     }
+    // Luminous Harmonic: 回到顶部 — 统一走虚拟列表暴露的 scrollTo, 不直接操作 DOM scrollTop
     const scrollToTop = () => {
-      listRef.value.scrollTo(0, true)
+      listRef.value?.scrollTo(0, true)
     }
 
     return {

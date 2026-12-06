@@ -36,7 +36,7 @@ const WAVE_AMPLITUDE = 2.4 // viewBox 单位
 const WAVE_WAVELENGTH = 4.17 // viewBox 单位（100/4.17 ≈ 24 个波）
 const WAVE_CYCLE_MS = 4000 // 一个流动周期
 const WAVE_CENTER_Y = 11
-const WAVE_FREQ = (Math.PI * 2) / WAVE_WAVELENGTH
+
 
 export default {
   props: {
@@ -56,6 +56,8 @@ export default {
       type: Function,
       required: true,
     },
+    waveWavelength: { type: Number, default: WAVE_WAVELENGTH },
+    waveAmplitude: { type: Number, default: WAVE_AMPLITUDE },
     wave: {
       type: Boolean,
       default: false,
@@ -82,12 +84,12 @@ export default {
     const buildWavePath = (endX) => {
       const pts = []
       for (let x = 0; x <= endX + 0.01; x += 1.2) {
-        const y = WAVE_CENTER_Y + WAVE_AMPLITUDE * Math.sin(phase + x * WAVE_FREQ)
+        const y = WAVE_CENTER_Y + Math.max(0, props.waveAmplitude) * Math.sin(phase + x * Math.PI * 2 / Math.max(1, props.waveWavelength))
         pts.push([x, y])
       }
       const lastX = pts[pts.length - 1][0]
       if (lastX < endX - 0.01) {
-        pts.push([endX, WAVE_CENTER_Y + WAVE_AMPLITUDE * Math.sin(phase + endX * WAVE_FREQ)])
+        pts.push([endX, WAVE_CENTER_Y + Math.max(0, props.waveAmplitude) * Math.sin(phase + endX * Math.PI * 2 / Math.max(1, props.waveWavelength))])
       }
       let d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`
       for (let i = 0; i < pts.length - 1; i++) {
@@ -97,6 +99,8 @@ export default {
         const my = (y1 + y2) / 2
         d += ` Q ${x1.toFixed(2)} ${y1.toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`
       }
+      // Finish exactly at the progress thumb, including fractional progress.
+      d += ` L ${endX.toFixed(2)} ${(WAVE_CENTER_Y + Math.max(0, props.waveAmplitude) * Math.sin(phase + endX * Math.PI * 2 / Math.max(1, props.waveWavelength))).toFixed(2)}`
       return d
     }
     const paintWave = () => {
@@ -113,14 +117,18 @@ export default {
     }
     const tickWave = (ts) => {
       waveRaf = 0
+      if (!canAnimateWave()) return
       if (!waveStart) waveStart = ts
       const p = ((ts - waveStart) % WAVE_CYCLE_MS) / WAVE_CYCLE_MS
       phase = p * Math.PI * 2
       paintWave()
       waveRaf = requestAnimationFrame(tickWave)
     }
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const canAnimateWave = () => props.wave && isPlay.value && !document.hidden && !motion.matches && !document.documentElement.classList.contains('disableAnimation')
+    let preferenceObserver
     const startWave = () => {
-      if (waveRaf || !props.wave || !isPlay.value) return
+      if (waveRaf || !canAnimateWave()) return
       waveStart = 0
       waveRaf = requestAnimationFrame(tickWave)
     }
@@ -129,7 +137,7 @@ export default {
       waveRaf = 0
     }
     const syncWave = () => {
-      if (props.wave && isPlay.value) startWave()
+      if (canAnimateWave()) startWave()
       else stopWave()
     }
     // 进度变化时（播放中 pause 或非播放态）重画一帧静态波形
@@ -138,23 +146,10 @@ export default {
       if (props.wave) paintWave()
     })
 
-    const wavePath = computed(() => {
-      // 初始静态波形（未播放时显示），与 paintWave 同样式平滑
-      const endX = 30
-      const pts = []
-      for (let x = 0; x <= endX; x += 1.2) {
-        const y = WAVE_CENTER_Y + WAVE_AMPLITUDE * Math.sin(phase + x * WAVE_FREQ)
-        pts.push([x, y])
-      }
-      let d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [x1, y1] = pts[i]
-        const [x2, y2] = pts[i + 1]
-        const mx = (x1 + x2) / 2
-        const my = (y1 + y2) / 2
-        d += ` Q ${x1.toFixed(2)} ${y1.toFixed(2)} ${mx.toFixed(2)} ${my.toFixed(2)}`
-      }
-      return d
+    const wavePath = computed(() => buildWavePath(Math.max(0, Math.min(1, props.progress || 0)) * 100))
+    watch(() => [props.wave, props.waveWavelength, props.waveAmplitude], () => {
+      syncWave()
+      if (props.wave) paintWave()
     })
 
     const trackStartX = computed(() => Math.max(0, Math.min(1, props.progress || 0)) * 100)
@@ -227,12 +222,20 @@ export default {
     // 暂停状态组件重建时：波浪动画不运行，需按当前进度绘制一帧静止波浪，
     // 否则显示初始静态小段（"波浪-空白-圆点"）
     onMounted(() => {
+      document.addEventListener('visibilitychange', syncWave)
+      motion.addEventListener('change', syncWave)
+      preferenceObserver = new MutationObserver(syncWave)
+      preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
       if (props.wave) paintWave()
     })
     onBeforeUnmount(() => {
       document.removeEventListener('mousemove', handleMsMove)
       document.removeEventListener('mouseup', handleMsUp)
       stopWave()
+      clearTimeout(bubbleTimer)
+      document.removeEventListener('visibilitychange', syncWave)
+      motion.removeEventListener('change', syncWave)
+      preferenceObserver?.disconnect()
     })
 
     const setProgress = num => {

@@ -40,7 +40,7 @@
       <PlayControls />
     </div>
 
-    <div v-if="playMusicInfo.musicInfo && appSetting['common.playBarVisualization'] !== false" :class="$style.audioVisualizer">
+    <div v-if="playMusicInfo.musicInfo && appSetting['common.playBarVisualization'] !== false && appSetting['player.audioVisualization']" :class="$style.audioVisualizer">
       <ProgressVisualizer
         :class="[$style.visualizer, { [$style.visualizerPaused]: !isPlay }]"
         :visualizer-height="34"

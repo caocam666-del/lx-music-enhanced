@@ -14,6 +14,9 @@
         <use xlink:href="#icon-desktop-lyric-off" />
       </svg>
     </button>
+    <button type="button" :class="$style.titleBtn" :data-visualizer-active="appSetting['player.audioVisualization']" :aria-pressed="appSetting['player.audioVisualization']" :aria-label="$t('audio_visualization')" @click="toggleAudioVisualization">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" /></svg>
+    </button>
     <common-volume-btn />
     <common-toggle-play-mode-btn />
     <common-list-add-modal v-model:show="isShowAddMusicTo" :music-info="playMusicInfo.musicInfo" />
@@ -24,6 +27,7 @@
 import { ref } from '@common/utils/vueTools'
 import useToggleDesktopLyric from '@renderer/utils/compositions/useToggleDesktopLyric'
 import { musicInfo, playMusicInfo } from '@renderer/store/player/state'
+import { useToggleVisualization } from '@renderer/utils/compositions/useToggleVisualization'
 import { appSetting } from '@renderer/store/setting'
 
 export default {
@@ -44,7 +48,9 @@ export default {
       if (!musicInfo.id) return
       isShowAddMusicTo.value = true
     }
+    const { toggleAudioVisualization } = useToggleVisualization()
     return {
+      toggleAudioVisualization,
       appSetting,
       isShowAddMusicTo,
       toggleDesktopLyricBtnTitle,
@@ -66,7 +72,9 @@ export default {
   flex: none;
   display: flex;
   flex-flow: row nowrap;
-  gap: 10px;
+  gap: 8px;
+  align-items: center;
+  [data-visualizer-active="true"] { opacity: 1; background: color-mix(in srgb, var(--player-accent, var(--color-primary)) 14%, transparent); border-radius: 6px; }
 
   button {
     color: var(--color-font);

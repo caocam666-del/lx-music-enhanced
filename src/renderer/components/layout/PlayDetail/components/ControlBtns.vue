@@ -54,6 +54,7 @@ div(:data-detail-tools-group="part" :class="$style.footerLeftControlBtns")
 <script>
 import { ref, computed } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
+import { useToggleVisualization } from '@renderer/utils/compositions/useToggleVisualization'
 
 import {
   isShowPlayComment,
@@ -66,9 +67,7 @@ import {
 import { detailView, toggleDetailView } from '../detailViewState'
 import useNextTogglePlay from '@renderer/utils/compositions/useNextTogglePlay'
 import useToggleDesktopLyric from '@renderer/utils/compositions/useToggleDesktopLyric'
-import { dialog } from '@renderer/plugins/Dialog'
-import { setMediaDeviceId } from '@renderer/plugins/player'
-import { appSetting, updateSetting, saveMediaDeviceId, setEnableAudioVisualization } from '@renderer/store/setting'
+import { appSetting, updateSetting } from '@renderer/store/setting'
 
 export default {
   props: {
@@ -104,20 +103,7 @@ export default {
 
     const isShowAddMusicTo = ref(false)
 
-    const toggleAudioVisualization = async() => {
-      const newSetting = !appSetting['player.audioVisualization']
-      if (newSetting && appSetting['player.mediaDeviceId'] != 'default') {
-        const confirm = await dialog.confirm({
-          message: t('setting__player_audio_visualization_tip'),
-          cancelButtonText: t('cancel_button_text'),
-          confirmButtonText: t('confirm_button_text'),
-        })
-        if (!confirm) return
-        await setMediaDeviceId('default').catch(_ => _)
-        saveMediaDeviceId('default')
-      }
-      setEnableAudioVisualization(newSetting)
-    }
+    const { toggleAudioVisualization } = useToggleVisualization()
 
     return {
       appSetting,
@@ -153,6 +139,12 @@ export default {
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  > * { transition: transform .17s ease, filter .17s ease; transform-origin: center; }
+  > *:focus-within { transform: scale(1.14); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 50%, transparent)); }
+  @media (hover: hover) and (pointer: fine) {
+    > *:hover { transform: scale(1.14); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 50%, transparent)); }
+    > *:active { transform: scale(.97); }
+  }
 
   button {
     width: 20px;
@@ -183,7 +175,7 @@ export default {
 
     // Luminous Harmonic: 悬停轻微放大 + 发光 — 主题色光晕 (drop-shadow) 包裹图标,
     // 与播放控制按钮的 hover 语言一致 (Pure-music 悬停反馈)
-    &:hover {
+    &:focus-visible {
       opacity: 1;
       transform: scale(1.18);
       color: color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 82%, white);
@@ -199,4 +191,6 @@ export default {
     }
   }
 }
+@media (hover: none) { .footerLeftControlBtns > *, .footerLeftControlBtns > *:active, .footerLeftControlBtns .footerLeftControlBtn, .footerLeftControlBtns .footerLeftControlBtn:active { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .footerLeftControlBtns > * { transition: none; } }
 </style>

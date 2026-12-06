@@ -22,6 +22,8 @@
           :handle-transition-end="handleTransitionEnd"
           :is-active-transition="isActiveTransition"
           :wave="true"
+          :wave-wavelength="isSplitLayout ? 8.4 : 4.17"
+          :wave-amplitude="isSplitLayout ? 1.8 : 2.4"
         />
         <play-diagnosis-panel :show="isShowDiagnosis" @close="isShowDiagnosis = false" />
       </div>
@@ -73,6 +75,9 @@ import { status, isPlay } from '@renderer/store/player/state'
 import { isShowDiagnosis } from '@renderer/core/player/diagnosis'
 import usePlayProgress from '@renderer/utils/compositions/usePlayProgress'
 import ControlBtns from './components/ControlBtns.vue'
+import { computed } from '@common/utils/vueTools'
+import { appSetting } from '@renderer/store/setting'
+const isSplitLayout = computed(() => appSetting['playDetail.layout'] === 'split')
 
 const {
   nowPlayTimeStr,
@@ -182,7 +187,7 @@ const {
 
 .sideRight {
   justify-content: flex-end;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .playControl {
@@ -231,18 +236,21 @@ const {
 }
 
 .mainPlayBtn {
+  text-shadow: none;
+  svg { filter: none; }
+  .iconMorph svg { filter: none; }
   width: 42px;
   height: 42px;
   padding: 11px;
   // 强调色上的文字用亮度对比色（Pure-music: luminance>阈值用黑, 否则白）
   color: var(--detail-on-accent, var(--color-on-primary, var(--color-primary-font)));
   // Luminous Harmonic: 播放按钮跟随「功能组件颜色」(--detail-accent-bright) — 与其他组件同源
-  background: linear-gradient(150deg, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 72%, black), var(--detail-accent-bright, var(--color-primary)));
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-app-background) 42%, transparent), 0 0 0 1px rgb(255 255 255 / .14);
+  background: var(--detail-accent-bright, var(--color-primary));
+  box-shadow: 0 2px 8px rgb(0 0 0 / .12);
   &:hover {
     color: var(--detail-on-accent, var(--color-on-primary, var(--color-primary-font)));
     transform: scale(1.06);
-    box-shadow: 0 6px 20px color-mix(in srgb, var(--color-app-background) 48%, transparent), 0 0 0 1px rgb(255 255 255 / .2);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 24%, transparent);
   }
 }
 

@@ -1,0 +1,55 @@
+import { onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
+import { appSetting } from '@renderer/store/setting'
+import { themeId, themeShouldUseDarkColors } from '@renderer/store'
+import { coverAccent, musicInfo } from '@renderer/store/player/state'
+import { createCoverThemeController, parseThemeRgb, type CoverColorMode } from '@renderer/utils/globalCoverTheme'
+
+export default () => {
+  let controller: ReturnType<typeof createCoverThemeController> | undefined
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const update = () => {
+    // No artwork means no cover-derived recoloring; retain the selected theme.
+    const mode: CoverColorMode = musicInfo.pic ? (appSetting['common.globalCoverColor'] ?? 'off') : 'off'
+    controller?.update(mode, coverAccent.value)
+  }
+  onMounted(() => {
+    const target = document.getElementById('main')
+    if (!target) return
+    controller = createCoverThemeController({
+      target,
+      readBase: () => {
+        // The accent layer is main-scoped, while setTheme writes :root. Reading
+        // root is always the actual base theme, never our previous cover blend.
+        const root = getComputedStyle(document.documentElement)
+        const background = parseThemeRgb(root.getPropertyValue('--color-content-background'))
+        return {
+          primary: root.getPropertyValue('--color-primary'),
+          dark: background ? (background[0] * 0.299 + background[1] * 0.587 + background[2] * 0.114) < 128 : themeShouldUseDarkColors.value,
+        }
+      },
+      requestFrame: callback => requestAnimationFrame(callback),
+      cancelFrame: id => { cancelAnimationFrame(id) },
+      now: () => performance.now(),
+      reducedMotion: () => motion.matches || !appSetting['common.isShowAnimation'],
+    })
+    // setTheme dispatches this after replacing its stylesheet. No observer and
+    // no style-attribute feedback loop; a theme switch always gets a fresh base.
+    window.addEventListener('lx-theme-applied', update)
+    motion.addEventListener('change', update)
+    update()
+  })
+  watch([
+    () => appSetting['common.globalCoverColor'],
+    () => appSetting['common.isShowAnimation'],
+    () => musicInfo.pic,
+    coverAccent,
+    themeId,
+    themeShouldUseDarkColors,
+  ], update, { flush: 'post' })
+  onBeforeUnmount(() => {
+    window.removeEventListener('lx-theme-applied', update)
+    motion.removeEventListener('change', update)
+    controller?.dispose()
+    controller = undefined
+  })
+}

@@ -77,6 +77,7 @@ export default {
     LyricMenu,
   },
   setup() {
+    const isSplitLayout = computed(() => appSetting['playDetail.layout'] === 'split')
     const isZoomActiveLrc = computed(() => appSetting['playDetail.isZoomActiveLrc'])
     const isLyricBlur = computed(() => appSetting['playDetail.isLyricBlur'])
     const isShowLyricProgressSetting = computed(() => appSetting['playDetail.isShowLyricProgressSetting'])
@@ -101,7 +102,7 @@ export default {
       handleReturnCurrentLyric,
       handleScrollLrc,
       handleLyricTransitionEnter,
-    } = useLyric({ isPlay, lyric, playProgress, isShowLyricProgressSetting })
+    } = useLyric({ isPlay, lyric, playProgress, isShowLyricProgressSetting, getScrollAnchorRatio: () => isSplitLayout.value ? 0.5 : 0.38, centerActiveLine: () => isSplitLayout.value })
 
     // Keep layout metrics identical for all rows. Depth uses compositor effects,
     // and the active row never inherits a delayed blur from an earlier row.
@@ -123,6 +124,16 @@ export default {
     watch([() => lyric.lines, () => lyric.line, isLyricBlur, isZoomActiveLrc, isStopScroll,
       () => appSetting['playDetail.style.align']], () => { void nextTick(applyLyricDepth) }, { immediate: true, flush: 'post' })
     const dom_lrc_select_content = useSelectAllLrc()
+    let lyricResizeObserver
+    watch(dom_lyric, element => {
+      lyricResizeObserver?.disconnect()
+      if (!element) return
+      if (typeof ResizeObserver !== 'undefined') {
+        lyricResizeObserver = new ResizeObserver(() => { handleScrollLrc(0) })
+        lyricResizeObserver.observe(element)
+      }
+    }, { flush: 'post' })
+    watch(isSplitLayout, () => { void nextTick(() => { handleScrollLrc(0) }) })
 
     watch([isFullscreen, isShowPlayComment], () => {
       setTimeout(handleScrollLrc, 400)
@@ -206,6 +217,7 @@ export default {
       window.addEventListener('wheel', handleCtrlWheelZoom, { capture: true, passive: false })
     })
     onBeforeUnmount(() => {
+      lyricResizeObserver?.disconnect()
       window.removeEventListener('wheel', handleCtrlWheelZoom, { capture: true })
       window.app_event.off('musicToggled', updateMusicInfo)
       window.app_event.off('lyricUpdated', updateMusicInfo)
@@ -558,5 +570,11 @@ export default {
 :global(.disableAnimation) .lyric {
   :global(.line-content) { transition: none; }
   :global(.font-lrc > span) { transform: none !important; filter: none !important; }
+}
+:global(.splitLayout) .right {
+  padding: 24px 2vw;
+  .lyric { height: 100%; min-height: 0; max-width: 720px; mask-image: linear-gradient(transparent 0%, #fff 18%, #fff 82%, transparent 100%); }
+  .lyricSharp { mask-image: none; }
+  .lyricSpace { height: 50%; }
 }
 </style>

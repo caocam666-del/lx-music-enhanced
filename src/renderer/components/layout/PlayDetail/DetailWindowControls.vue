@@ -4,10 +4,11 @@
     :data-window-controls-mode="autoHide ? 'auto' : 'always'"
     :class="[$style.header, { [$style.left]: side === 'left', [$style.auto]: autoHide, [$style.revealed]: hovered, [$style.theme]: themeBackground }]"
     role="toolbar" :aria-label="$t('setting__play_detail_window_controls')"
-    @mouseenter="hovered = true" @mouseleave="hovered = false" @dblclick="handleTitlebarDoubleClick"
+    @mouseenter="hovered = true" @mouseleave="onLeave" @dblclick="handleTitlebarDoubleClick" @mousedown="handleTitlebarMouseDown"
   >
     <!-- Keep a no-drag edge for reliable pointer reveal above the native drag area. -->
     <div :class="$style.revealEdge" aria-hidden="true" @mouseenter="hovered = true" />
+    <div data-titlebar-blank :class="$style.blankSpace" aria-hidden="true" />
     <div :class="$style.dragSpace" aria-hidden="true" />
     <div :class="$style.controls">
       <button type="button" data-detail-window-action="hide" :title="$t('player__hide_detail_tip')" :aria-label="$t('player__hide_detail_tip')" @click="hide">
@@ -38,7 +39,8 @@ defineProps({ side: { type: String, default: 'right' } })
 const hovered = ref(false)
 const autoHide = computed(() => appSetting['playDetail.windowControls'] === 'auto')
 const themeBackground = computed(() => appSetting['playDetail.backgroundMode'] === 'theme')
-const { handleTitlebarDoubleClick } = useTitlebarDoubleClick()
+const { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick } = useTitlebarDoubleClick()
+const onLeave = () => { hovered.value = false; cancelTitlebarDoubleClick() }
 const hide = () => { setShowPlayerDetail(false) }
 const minimize = () => { minWindow() }
 const close = () => { closeWindow() }
@@ -68,7 +70,8 @@ const fullscreenExit = () => {
   --window-control-stroke: color-mix(in srgb, var(--color-font) 22%, transparent);
 }
 .revealEdge { position: absolute; inset: 0 0 auto; height: 12px; -webkit-app-region: no-drag; }
-.dragSpace { position: absolute; top: 12px; bottom: 0; left: 180px; right: 180px; -webkit-app-region: drag; }
+.blankSpace { position: absolute; top: 8px; bottom: 0; left: 180px; right: 180px; -webkit-app-region: drag; }
+.dragSpace { position: absolute; top: 0; height: 8px; left: 180px; right: 180px; -webkit-app-region: drag; }
 .controls {
   position: absolute;
   top: 8px;

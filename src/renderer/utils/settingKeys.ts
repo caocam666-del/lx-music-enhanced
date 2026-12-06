@@ -31,6 +31,7 @@ const appearance: Key[] = [
   'common.controlBtnPosition',
   'common.playBarProgressStyle',
   'common.playBarColorSource',
+  'common.globalCoverColor',
   'common.playBarWave',
   'common.playBarVisualization',
   'common.transparentWindow',

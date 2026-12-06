@@ -41,6 +41,7 @@
 import { onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { useRouter } from '@common/utils/vueRouter'
 import useApp from '@renderer/core/useApp'
+import useGlobalCoverTheme from '@renderer/core/useApp/useGlobalCoverTheme'
 import { appSetting } from '@renderer/store/setting'
 import { applyWallpaper, restoreWallpaperEngine } from '@renderer/utils/wallpaper'
 import { applyVisualPreferences } from '@renderer/utils/visualPreferences'
@@ -51,6 +52,7 @@ onMounted(() => {
 })
 
 useApp()
+useGlobalCoverTheme()
 
 // Luminous Harmonic: 首屏渲染前恢复全部视觉偏好 (圆角/卡片透明度/背景透明度/背景强度/模糊) —
 // 与外观与主题页的 applyUI 共用同一实现, 修复"启动半透明、必须进外观与主题页才恢复"
@@ -206,6 +208,16 @@ html.lx-maximized.transparent {
   z-index: 1;
 }
 
+// Scope cover tint to the main pane. #player and the detail overlay are siblings
+// and keep their own explicit color preferences; wallpaper alpha/blur are intact.
+#main[data-cover-tint] {
+  background-image: radial-gradient(ellipse at 8% 8%, var(--global-cover-glow), transparent 62%),
+    radial-gradient(ellipse at 88% 94%, var(--global-cover-glow), transparent 66%);
+  #view :is(h1, h2) {
+    color: color-mix(in srgb, var(--color-font) 88%, var(--global-cover-accent));
+    transition: color 220ms ease;
+  }
+}
 #left {
   flex: none;
   width: @width-app-left;

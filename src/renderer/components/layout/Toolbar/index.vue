@@ -1,6 +1,8 @@
 <template>
-  <div data-window-titlebar :class="[$style.toolbar, { [$style.fullscreen]: isFullscreen }, appSetting['common.controlBtnPosition'] == 'left' ? $style.controlBtnLeft : $style.controlBtnRight]" @dblclick="handleTitlebarDoubleClick">
+  <div data-window-titlebar :class="[$style.toolbar, { [$style.fullscreen]: isFullscreen }, appSetting['common.controlBtnPosition'] == 'left' ? $style.controlBtnLeft : $style.controlBtnRight]" @dblclick="handleTitlebarDoubleClick" @mousedown="handleTitlebarMouseDown" @mouseleave="cancelTitlebarDoubleClick">
     <SearchInput />
+    <div data-titlebar-blank :class="$style.blank" aria-hidden="true" />
+    <div :class="$style.dragStrip" aria-hidden="true" />
     <div v-if="appSetting['common.controlBtnPosition'] == 'left'" :class="$style.logo">L X</div>
     <ControlBtns v-else />
   </div>
@@ -12,7 +14,7 @@ import { appSetting } from '@renderer/store/setting'
 import ControlBtns from './ControlBtns.vue'
 import SearchInput from './SearchInput.vue'
 import { useTitlebarDoubleClick } from '@renderer/utils/compositions/useTitlebarDoubleClick'
-const { handleTitlebarDoubleClick } = useTitlebarDoubleClick()
+const { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick } = useTitlebarDoubleClick()
 // Native Windows drag-region behavior is preserved; non-drag DOM blank areas
 // use the same maximize/restore action and never intercept search or buttons.
 
@@ -24,6 +26,7 @@ const { handleTitlebarDoubleClick } = useTitlebarDoubleClick()
 
 // Luminous Harmonic: 顶栏玻璃化（60px，底部细描边）
 .toolbar {
+  position: relative;
   display: flex;
   height: @height-toolbar;
   align-items: center;
@@ -54,6 +57,8 @@ const { handleTitlebarDoubleClick } = useTitlebarDoubleClick()
   }
 }
 
+.blank { flex: 1; align-self: stretch; min-width: 28px; margin: 8px 10px 0; -webkit-app-region: drag; }
+.dragStrip { position: absolute; left: 12px; right: 12px; top: 0; height: 8px; -webkit-app-region: drag; }
 .logo {
   box-sizing: border-box;
   padding: 0 @height-toolbar * .4;

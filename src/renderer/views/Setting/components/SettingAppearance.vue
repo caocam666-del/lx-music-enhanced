@@ -23,6 +23,14 @@ dd
         svg-icon(name="angle-right-solid" :class="$style.activeIcon")
 
 dd
+  h3#basic_global_cover_color {{ $t('setting__global_cover_color') }}
+  div
+    base-checkbox.gap-left(id="setting_global_cover_off" name="setting_global_cover_color" need :model-value="appSetting['common.globalCoverColor']" value="off" :label="$t('setting__global_cover_color_off')" @update:model-value="updateSetting({'common.globalCoverColor': $event})")
+    base-checkbox.gap-left(id="setting_global_cover_soft" name="setting_global_cover_color" need :model-value="appSetting['common.globalCoverColor']" value="soft" :label="$t('setting__global_cover_color_soft')" @update:model-value="updateSetting({'common.globalCoverColor': $event})")
+    base-checkbox.gap-left(id="setting_global_cover_strong" name="setting_global_cover_color" need :model-value="appSetting['common.globalCoverColor']" value="strong" :label="$t('setting__global_cover_color_strong')" @update:model-value="updateSetting({'common.globalCoverColor': $event})")
+    p.p {{ $t('setting__global_cover_color_tip') }}
+
+dd
   h3#basic_window_size {{ $t('setting__basic_window_size') }}
   div
     base-checkbox.gap-left(
@@ -135,10 +143,10 @@ dd
   div
     base-checkbox.gap-left(
 id="setting_basic_playbar_visualization_on" name="setting_basic_playbar_visualization"
-      need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_visualization_on')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
+      :disabled="visualizationPending" need :model-value="appSetting['player.audioVisualization'] && appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="on" :label="$t('setting__basic_playbar_visualization_on')" @update:model-value="toggleAudioVisualization($event == 'on')")
     base-checkbox.gap-left(
 id="setting_basic_playbar_visualization_off" name="setting_basic_playbar_visualization"
-      need :model-value="appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_visualization_off')" @update:model-value="updateSetting({'common.playBarVisualization': $event == 'on'})")
+      :disabled="visualizationPending" need :model-value="appSetting['player.audioVisualization'] && appSetting['common.playBarVisualization'] ? 'on' : 'off'" value="off" :label="$t('setting__basic_playbar_visualization_off')" @update:model-value="toggleAudioVisualization($event == 'on')")
 
 ThemeSelectorModal(v-model="isShowThemeSelectorModal")
 ThemeEditModal(v-model="isShowThemeEditModal" :theme-id="editThemeId" @submit="handleRefreshTheme")
@@ -157,6 +165,7 @@ import { dialog } from '@renderer/plugins/Dialog'
 import ThemeSelectorModal from './ThemeSelectorModal.vue'
 import ThemeEditModal from './ThemeEditModal/index.vue'
 import WallpaperEngineModal from './WallpaperEngineModal.vue'
+import { useToggleVisualization } from '@renderer/utils/compositions/useToggleVisualization'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 // Luminous Harmonic: applyWallpaperEngine 必须导入 — 之前清除按钮调用未导入的函数直接抛错 (点击无效)
 import { applyWallpaper, applyWallpaperEngine } from '@renderer/utils/wallpaper'
@@ -172,6 +181,7 @@ export default {
   },
   setup() {
     const t = useI18n()
+    const { toggleAudioVisualization, visualizationPending } = useToggleVisualization()
 
     const showAllTheme = ref(false)
     const defaultThemesRaw = shallowReactive([])
@@ -396,6 +406,8 @@ export default {
       clearWallpaper,
       appSetting,
       updateSetting,
+      toggleAudioVisualization,
+      visualizationPending,
       userThemes,
       autoTheme,
       showAllTheme,

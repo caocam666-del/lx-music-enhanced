@@ -1,3 +1,4 @@
+import { createWindowMaximizer } from './windowGeometry'
 import { BrowserWindow, app, dialog, session, screen } from 'electron'
 import { handleLxWeOnSession } from '@main/modules/wallpaperEngine'
 import { appendFileSync } from 'node:fs'
@@ -216,13 +217,11 @@ export const toggleHide = () => {
     ? browserWindow.hide()
     : browserWindow.show()
 }
+const toggleWindowSize = createWindowMaximizer()
 export const toggleMaximize = () => {
   if (!browserWindow) return
-  // 透明无边框窗口上 isMaximized() 可能恒为 false, 改用窗口尺寸 vs 工作区尺寸判断
-  const bounds = browserWindow.getBounds()
-  const { workAreaSize } = screen.getDisplayMatching(bounds)
-  const maximized = bounds.width >= workAreaSize.width - 2 && bounds.height >= workAreaSize.height - 2
-  maximized ? browserWindow.unmaximize() : browserWindow.maximize()
+  const area = screen.getDisplayMatching(browserWindow.getBounds()).workArea
+  return toggleWindowSize(browserWindow, area)
 }
 export const toggleMinimize = () => {
   if (!browserWindow) return
