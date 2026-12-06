@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style.band" :style="{ width: size + 'px' }" aria-hidden="true" data-square-artwork-visualizer>
+  <div :class="$style.band" aria-hidden="true" data-square-artwork-visualizer>
     <i v-for="(_, index) in 28" :key="index" ref="bars" />
   </div>
 </template>
@@ -71,10 +71,10 @@ onBeforeUnmount(() => {
 
 <style lang="less" module>
 .band {
-  position: absolute; inset: auto 0 0; height: 22%; z-index: 4;
+  position: absolute; inset: auto 0 0; width: 100%; max-width: 100%; height: 22%; z-index: 4;
   display: flex; align-items: stretch; gap: 1.2%; padding: 0 4% 3%; box-sizing: border-box;
-  overflow: hidden; pointer-events: none; color: var(--detail-accent-bright, var(--color-primary));
+  overflow: hidden; pointer-events: none; color: #fff;
   mask-image: linear-gradient(to top, #000 65%, transparent);
-  i { flex: 1; min-width: 0; border-radius: 4px 4px 1px 1px; transform-origin: bottom; transform: scaleY(0); background: currentColor; opacity: .76; filter: drop-shadow(0 0 4px currentColor); }
+  i { flex: 1; min-width: 0; max-width: calc(100% / 28); border-radius: 4px 4px 1px 1px; transform-origin: bottom; transform: scaleY(0); background: currentColor; opacity: .92; filter: drop-shadow(0 0 3px rgb(0 0 0 / .85)) drop-shadow(0 0 6px var(--detail-accent-bright, var(--color-primary))); }
 }
 </style>

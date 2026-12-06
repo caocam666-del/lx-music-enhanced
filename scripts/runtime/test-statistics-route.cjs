@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict')
+const { connect } = require('./ui-session.cjs')
+;(async()=>{const c=await connect();try{
+ await c.evaluate(`location.hash='#/home'`)
+ await new Promise(r=>setTimeout(r,500))
+ const clicked=await c.evaluate(`(()=>{const a=[...document.querySelectorAll('a')].find(x=>x.getAttribute('href')==='#/statistics');if(!a)return false;a.click();return true})()`)
+ console.log('CLICKED',clicked);assert.ok(clicked)
+ await new Promise(r=>setTimeout(r,700))
+ const state=await c.evaluate(`({hash:location.hash,hasStats:!!document.querySelector('[data-statistics-page]'),heading:document.querySelector('[data-statistics-page] h1')?.textContent})`)
+ console.log('STATE',JSON.stringify(state))
+ assert.equal(state.hash,'#/statistics');assert.ok(state.hasStats)
+ console.log('PASS: 点击统计入口进入统计页')
+}finally{c.close()}})().catch(e=>{console.error(e);process.exitCode=1})

@@ -4,7 +4,7 @@ import { useWindowMaximize } from './useWindowMaximize'
 
 // Drag regions are handled by the OS and cannot reliably deliver DOM events.
 // Each titlebar supplies an explicit no-drag blank region for this handler.
-const DOUBLE_CLICK_MS = 400
+const DOUBLE_CLICK_MS = 520
 const DOUBLE_CLICK_SLOP = 8
 let lastMouseDown = null
 let ignoreDblclickUntil = 0
@@ -44,24 +44,15 @@ export const useTitlebarDoubleClick = () => {
     const previous = lastMouseDown
     lastMouseDown = {
       time: now,
-      x: event.screenX,
-      y: event.screenY,
-      width: window.outerWidth,
-      height: window.outerHeight,
+      x: event.clientX ?? event.screenX,
+      y: event.clientY ?? event.screenY,
     }
     if (!previous || now - previous.time > DOUBLE_CLICK_MS) return
-    if (Math.abs(event.screenX - previous.x) > DOUBLE_CLICK_SLOP ||
-        Math.abs(event.screenY - previous.y) > DOUBLE_CLICK_SLOP) return
+    if (Math.abs((event.clientX ?? event.screenX) - previous.x) > DOUBLE_CLICK_SLOP ||
+        Math.abs((event.clientY ?? event.screenY) - previous.y) > DOUBLE_CLICK_SLOP) return
     lastMouseDown = null
-    const startWidth = previous.width
-    const startHeight = previous.height
-    setTimeout(() => {
-      const nativeHandled = Math.abs(window.outerWidth - startWidth) > 2 ||
-        Math.abs(window.outerHeight - startHeight) > 2
-      if (nativeHandled) return
-      ignoreDblclickUntil = performance.now() + 500
-      toggle()
-    }, 90)
+    ignoreDblclickUntil = performance.now() + 500
+    toggle()
   }
   const cancelTitlebarDoubleClick = () => { lastMouseDown = null }
   return { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick }

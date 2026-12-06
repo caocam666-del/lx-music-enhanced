@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
+// import Vue from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 
@@ -7,13 +9,13 @@ const router = createRouter({
     {
       path: '/home',
       name: 'Home',
-      component: async() => import(/* webpackChunkName: "view-home" */ './views/Home/index.vue'),
+      component: require('./views/Home/index.vue').default,
       meta: { name: 'Home' },
     },
     {
       path: '/search',
       name: 'Search',
-      component: async() => import(/* webpackChunkName: "view-search" */ './views/Search/index.vue'),
+      component: require('./views/Search/index.vue').default,
       meta: {
         name: 'Search',
       },
@@ -21,7 +23,7 @@ const router = createRouter({
     {
       path: '/songList/list',
       name: 'SongList',
-      component: async() => import(/* webpackChunkName: "view-songlist-list" */ './views/songList/List/index.vue'),
+      component: require('./views/songList/List/index.vue').default,
       meta: {
         name: 'SongList',
       },
@@ -29,7 +31,7 @@ const router = createRouter({
     {
       path: '/songList/detail',
       name: 'SongListDetail',
-      component: async() => import(/* webpackChunkName: "view-songlist-detail" */ './views/songList/Detail/index.vue'),
+      component: require('./views/songList/Detail/index.vue').default,
       meta: {
         name: 'SongList',
       },
@@ -37,7 +39,7 @@ const router = createRouter({
     {
       path: '/leaderboard',
       name: 'Leaderboard',
-      component: async() => import(/* webpackChunkName: "view-leaderboard" */ './views/Leaderboard/index.vue'),
+      component: require('./views/Leaderboard/index.vue').default,
       meta: {
         name: 'Leaderboard',
       },
@@ -45,7 +47,7 @@ const router = createRouter({
     {
       path: '/list',
       name: 'List',
-      component: async() => import(/* webpackChunkName: "view-list" */ './views/List/index.vue'),
+      component: require('./views/List/index.vue').default,
       meta: {
         name: 'List',
       },
@@ -53,13 +55,13 @@ const router = createRouter({
     {
       path: '/statistics',
       name: 'Statistics',
-      component: async() => import(/* webpackChunkName: "view-statistics" */ './views/Statistics/index.vue'),
+      component: require('./views/Statistics/index.vue').default,
       meta: { name: 'Statistics' },
     },
     {
       path: '/download',
       name: 'Download',
-      component: async() => import(/* webpackChunkName: "view-download" */ './views/Download/index.vue'),
+      component: require('./views/Download/index.vue').default,
       meta: {
         name: 'Download',
       },
@@ -67,7 +69,7 @@ const router = createRouter({
     {
       path: '/setting',
       name: 'Setting',
-      component: async() => import(/* webpackChunkName: "view-setting" */ './views/Setting/index.vue'),
+      component: require('./views/Setting/index.vue').default,
       meta: {
         name: 'Setting',
       },

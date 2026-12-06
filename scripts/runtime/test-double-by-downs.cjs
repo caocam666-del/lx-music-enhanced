@@ -1,0 +1,37 @@
+// 用真实间隔的两次独立 mousedown 模拟双击，验证拖动区双击共存
+const assert = require('node:assert/strict')
+const { connect } = require('./ui-session.cjs')
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const down = (c, x, y) => c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+const up = (c, x, y) => c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+;(async () => {
+  const c = await connect()
+  try {
+    await c.evaluate('(async()=>{for(let i=0;i<100;i++){if(window.lxData?.updateSetting){const b=document.querySelector("button");if(b)return}await new Promise(r=>setTimeout(r,150));}})()')
+    await sleep(800)
+    await c.evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='接受');b?.click()})()`)
+    await sleep(700)
+    await c.evaluate(`location.hash='#/home'`)
+    await sleep(700)
+    const info = await c.evaluate(`(()=>{const el=document.querySelector('[data-window-titlebar] [data-titlebar-blank]');const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,region:getComputedStyle(el).webkitAppRegion,w:window.outerWidth,h:window.outerHeight}})()`)
+    console.log('INFO', JSON.stringify(info))
+    assert.equal(info.region, 'drag')
+    // 两次独立 mousedown，间隔 120ms —— 更接近真实双击
+    await down(c, info.x, info.y); await up(c, info.x, info.y)
+    await sleep(120)
+    await down(c, info.x, info.y); await up(c, info.x, info.y)
+    await sleep(1000)
+    const maxed = await c.evaluate(`({w:window.outerWidth,h:window.outerHeight})`)
+    console.log('MAXED', JSON.stringify(maxed))
+    assert.ok(maxed.w > info.w + 40 || maxed.h > info.h + 40, '两次独立 mousedown 应最大化')
+
+    await down(c, info.x, info.y); await up(c, info.x, info.y)
+    await sleep(120)
+    await down(c, info.x, info.y); await up(c, info.x, info.y)
+    await sleep(1000)
+    const restored = await c.evaluate(`({w:window.outerWidth,h:window.outerHeight})`)
+    console.log('RESTORED', JSON.stringify(restored))
+    assert.ok(Math.abs(restored.w - info.w) < 60 && Math.abs(restored.h - info.h) < 60)
+    console.log('PASS: drag 区可拖动且双击最大化/还原共存')
+  } finally { c.close() }
+})().catch(e => { console.error(e); process.exitCode = 1 })

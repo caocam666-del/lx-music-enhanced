@@ -1,0 +1,1 @@
+const {connect}=require('./ui-session.cjs');(async()=>{const c=await connect();try{console.log(await c.evaluate(`JSON.stringify({hash:location.hash,blank:!!document.querySelector('[data-titlebar-blank]'),titlebar:!!document.querySelector('[data-window-titlebar]'),text:document.body.innerText.slice(0,300)})`))}finally{c.close()}})().catch(console.error)
