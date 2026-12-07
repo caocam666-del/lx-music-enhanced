@@ -12,12 +12,10 @@ export const DETAIL_LAYOUT_EASE = 'cubic-bezier(.22,.78,.25,1)'
 
 /** 参与布局形变的区域。顺序稳定，便于测试与复现。 */
 export const LAYOUT_FLIP_SELECTORS = [
-  '.container',
   '.artworkStage',
   '.artwork',
   '.main > .left',
   '[data-detail-pane]',
-  '.main > .right',
   '.detailFooter',
   '.meta',
 ]
@@ -78,7 +76,7 @@ export const computeFlip = (first, last, epsilon = 0.5) => {
  *    位置 FLIP 完整保留以体现「换位」，但削弱文字被拉伸的观感，
  *    避免 400ms 内文字明显变形。
  */
-export const buildFlipKeyframes = (flip, { scaleWeight = 1, opacity = true } = {}) => {
+export const buildFlipKeyframes = (flip, { scaleWeight = 1, opacity = false } = {}) => {
   const sx = 1 + (flip.sx - 1) * scaleWeight
   const sy = 1 + (flip.sy - 1) * scaleWeight
   const from = {
@@ -93,10 +91,10 @@ export const buildFlipKeyframes = (flip, { scaleWeight = 1, opacity = true } = {
   return [from, to]
 }
 
-/** 文本容器只保留 40% 的形变强度；封面类保持完整。 */
+/** 文本与操作容器只做位移（不缩放），只有封面/舞台做完整形变。 */
 export const flipScaleWeight = element => {
   const className = typeof element?.className === 'string' ? element.className : ''
-  return /artwork/i.test(className) ? 1 : 0.4
+  return /artwork/i.test(className) ? 1 : 0
 }
 
 /**
@@ -120,9 +118,9 @@ export const planLayoutFlip = (firstRects, lastRects, options = {}) => {
         opacity: options.opacity !== false,
       }),
       options: {
-        duration: options.duration ?? 420,
-        easing: options.easing ?? DETAIL_LAYOUT_EASE,
-        fill: 'both',
+        duration: options.duration ?? 480,
+        easing: options.easing ?? 'cubic-bezier(.22,1,.36,1)',
+        fill: 'none',
       },
     })
   }
@@ -148,7 +146,6 @@ export const createFlipRunner = () => {
         const release = () => {
           const index = animations.indexOf(animation)
           if (index > -1) animations.splice(index, 1)
-          try { animation.cancel() } catch { /* noop */ }
         }
         animation.onfinish = release
         animation.oncancel = () => {

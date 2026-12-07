@@ -9,7 +9,7 @@ new Function('exports', ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(moduleObject.exports)
 const {
-  DETAIL_LAYOUT_EASE, LAYOUT_FLIP_SELECTORS, measureLayoutRects,
+  LAYOUT_FLIP_SELECTORS, measureLayoutRects,
   computeFlip, buildFlipKeyframes, flipScaleWeight, planLayoutFlip, createFlipRunner,
 } = moduleObject.exports
 
@@ -26,13 +26,12 @@ const full = buildFlipKeyframes(flip)
 assert.equal(full[0].transformOrigin, 'top left')
 assert.match(full[0].transform, /translate\(50px, 20px\) scale\(1\.333/)
 assert.equal(full[1].transform, 'none')
-assert.equal(full[0].opacity, 0.86)
-assert.equal(full[1].opacity, 1)
+assert.equal(full[0].opacity, undefined, '布局切换不做淡入淡出，避免闪一下')
+assert.equal(full[1].opacity, undefined)
 const damped = buildFlipKeyframes(flip, { scaleWeight: 0.4 })
-assert.match(damped[0].transform, /scale\(1\.133/, '文本容器缩放应被削弱')
-assert.equal(buildFlipKeyframes(flip, { opacity: false })[0].opacity, undefined)
+assert.match(damped[0].transform, /scale\(1\.133/, '受控缩放仍可显式指定')
 assert.equal(flipScaleWeight({ className: 'artwork coverTransition' }), 1)
-assert.equal(flipScaleWeight({ className: 'meta' }), 0.4)
+assert.equal(flipScaleWeight({ className: 'meta' }), 0, '文本容器只位移不缩放，避免文字拉伸跳动')
 
 // 3) measureLayoutRects：mock DOM
 const artwork = { className: 'artwork', getBoundingClientRect: () => rect(10, 20, 100, 100) }
@@ -60,9 +59,9 @@ const plans = planLayoutFlip(
 )
 assert.equal(plans.length, 1, '尺寸未变的元素不生成动画')
 assert.equal(plans[0].element, artwork)
-assert.equal(plans[0].options.duration, 420)
-assert.equal(plans[0].options.easing, DETAIL_LAYOUT_EASE)
-assert.equal(plans[0].options.fill, 'both')
+assert.equal(plans[0].options.duration, 480)
+assert.equal(plans[0].options.easing, 'cubic-bezier(.22,1,.36,1)')
+assert.equal(plans[0].options.fill, 'none', 'fill:none 让动画自然结束回落到布局，避免结束瞬间跳动')
 
 // 5) 动画登记与清理：快速切换先取消上一批
 const runner = createFlipRunner()
@@ -85,13 +84,13 @@ runner.cancel()
 assert.equal(cancelled, 1, '切换前应取消上一批动画')
 assert.equal(runner.size, 0)
 
-// onfinish 自动移除并 cancel
+// onfinish 只从登记表移除，不 cancel（fill:none 自然回落，避免结束瞬间跳动）
 const a2 = animate(artwork)
 runner.play(plans)
 assert.equal(runner.size, 1)
 a2.onfinish()
 assert.equal(runner.size, 0, '结束后应从登记表移除')
-assert.equal(cancelled, 2)
+assert.equal(cancelled, 1, 'onfinish 不应再 cancel 动画')
 
 // reduced-motion 由组件层跳过；此处验证 runner 无动画时不报错
 const emptyRunner = createFlipRunner()

@@ -311,6 +311,7 @@ export default {
       appSetting,
       updateSetting,
       apiSources,
+      getApiStatus,
       statusKind,
       builtinSources,
       customSources,
