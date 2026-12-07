@@ -85,6 +85,9 @@ export default {
     const hasLyric = computed(() => lyric.lines.length > 0 || Boolean(lyric.text))
     const isLyricLoading = computed(() => Boolean(playMusicInfo.musicInfo && playerMusicInfo.lrc == null))
 
+    // 高亮刷新函数在下方定义；用延迟引用传给 useLyric，避免声明前访问。
+    // 行号变化只走这条同步回调（handleScrollLrc 起步即调用），不再走 watch+nextTick。
+    let applyLyricDepthRef = () => {}
     const {
       dom_lyric,
       dom_lyric_text,
@@ -102,7 +105,7 @@ export default {
       handleReturnCurrentLyric,
       handleScrollLrc,
       handleLyricTransitionEnter,
-    } = useLyric({ isPlay, lyric, playProgress, isShowLyricProgressSetting, getScrollAnchorRatio: () => isSplitLayout.value ? 0.5 : 0.38, centerActiveLine: () => isSplitLayout.value })
+    } = useLyric({ isPlay, lyric, playProgress, isShowLyricProgressSetting, getScrollAnchorRatio: () => isSplitLayout.value ? 0.5 : 0.38, centerActiveLine: () => isSplitLayout.value, onScrollStart: () => { applyLyricDepthRef() } })
 
     // Keep layout metrics identical for all rows. Depth uses compositor effects,
     // and the active row never inherits a delayed blur from an earlier row.
@@ -121,19 +124,14 @@ export default {
         el.style.transitionDelay = '0ms'
       })
     }
-    watch([() => lyric.lines, () => lyric.line, isLyricBlur, isZoomActiveLrc, isStopScroll,
+    applyLyricDepthRef = applyLyricDepth
+    // 行号变化 → onScrollStart 同步刷新；这里只处理其它依赖，避免同一帧重复 apply。
+    watch([() => lyric.lines, isLyricBlur, isZoomActiveLrc, isStopScroll,
       () => appSetting['playDetail.style.align']], () => { void nextTick(applyLyricDepth) }, { immediate: true, flush: 'post' })
     const dom_lrc_select_content = useSelectAllLrc()
-    let lyricResizeObserver
-    watch(dom_lyric, element => {
-      lyricResizeObserver?.disconnect()
-      if (!element) return
-      if (typeof ResizeObserver !== 'undefined') {
-        lyricResizeObserver = new ResizeObserver(() => { handleScrollLrc(0) })
-        lyricResizeObserver.observe(element)
-      }
-    }, { flush: 'post' })
-    watch(isSplitLayout, () => { void nextTick(() => { handleScrollLrc(0) }) })
+    // dom_lyric / dom_lyric_text 的尺寸观察由 useLyric 内部唯一的 layoutObserver 负责，
+    // 这里不再重复注册，避免一次 resize 触发两次滚动导致抖动。
+    watch(isSplitLayout, () => { void nextTick(() => { handleScrollLrc(80) }) })
 
     watch([isFullscreen, isShowPlayComment], () => {
       setTimeout(handleScrollLrc, 400)
@@ -234,7 +232,6 @@ export default {
       window.addEventListener('wheel', handleCtrlWheelZoom, { capture: true, passive: false })
     })
     onBeforeUnmount(() => {
-      lyricResizeObserver?.disconnect()
       window.removeEventListener('wheel', handleCtrlWheelZoom, { capture: true })
       window.app_event.off('musicToggled', updateMusicInfo)
       window.app_event.off('lyricUpdated', updateMusicInfo)
@@ -355,7 +352,8 @@ export default {
       transform: scale(1);
       transform-origin: center;
       // Luminous Harmonic: 距离衰减（opacity/scale/filter 平滑过渡）
-      transition: opacity .32s ease, transform .44s cubic-bezier(.2,.8,.2,1), filter .32s ease;
+      // 时长与滚动 560ms 协调：整行淡入并轻微放大，与歌词上移同步收尾
+      transition: opacity .4s ease, transform .5s ease, filter .4s ease;
       text-shadow: none;
 
 

@@ -26,7 +26,7 @@ const createAnimation = (dom, duration, isVertical, easing = 'linear') => new wi
 // 与填充动画分离: 填充保持 linear 逐字推进, 动效层只管 transform/filter
 const createFxAnimation = (dom, duration) => new window.Animation(new window.KeyframeEffect(dom, [
   { transform: 'translateY(0)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))', offset: 0, easing: 'ease-out' },
-  { transform: 'translateY(-0.075em)', filter: 'drop-shadow(0 0 .12em var(--detail-accent-color, rgb(0 0 0 / 0)))', offset: 0.5, easing: 'ease-in' },
+  { transform: 'translateY(-0.04em)', filter: 'drop-shadow(0 0 .1em var(--detail-accent-color, rgb(0 0 0 / 0)))', offset: 0.5, easing: 'ease-in-out' },
   { transform: 'translateY(0)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))', offset: 1 },
 ], {
   duration,

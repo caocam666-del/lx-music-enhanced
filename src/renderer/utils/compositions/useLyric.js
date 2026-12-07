@@ -4,7 +4,7 @@ import { play } from '@renderer/core/player/action'
 import { appSetting, updateSetting as saveSetting } from '@renderer/store/setting'
 // import { player as eventPlayerNames } from '@renderer/event/names'
 
-export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offset, getScrollAnchorRatio = () => 0.38, centerActiveLine = () => false }) => {
+export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offset, getScrollAnchorRatio = () => 0.38, centerActiveLine = () => false, onScrollStart = () => {} }) => {
   const dom_lyric = ref(null)
   const dom_lyric_text = ref(null)
   const dom_skip_line = ref(null)
@@ -103,7 +103,10 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     if (isShowLyricProgressSetting.value) throttleSetTime()
   }
 
-  const handleScrollLrc = (duration = 460) => {
+  const handleScrollLrc = (duration = 560) => {
+    // 高亮与滚动必须同帧：line 变化触发滚动时，在动画起步前同步刷新每行
+    // opacity/transform，避免"滚到位了高亮才晚一拍跳变"的割裂感。
+    onScrollStart()
     const container = dom_lyric.value
     if (!dom_lines?.length || !container || isSkipMouseEnter || isStopScroll.value) return
     cancelScrollFn?.()
@@ -118,9 +121,11 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     }
     let frame = 0
     const started = performance.now()
+    // easeInOutSine：起步与收尾最缓、中段匀速圆润，比 cubic 中段更平缓，上移最自然
+    const easeInOut = p => -(Math.cos(Math.PI * p) - 1) / 2
     const tick = (now) => {
       const progress = Math.min(1, (now - started) / duration)
-      const ease = 1 - Math.pow(1 - progress, 4)
+      const ease = easeInOut(progress)
       container.scrollTop = from + (to - from) * ease
       if (progress < 1) frame = window.requestAnimationFrame(tick)
       else cancelScrollFn = null
@@ -263,7 +268,7 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
     if (line == 0 && isSetedLines) return isSetedLines = false
     isSetedLines &&= false
     clearTimeout(delayScrollTimeout)
-    if (oldLine == null || line - oldLine != 1) return handleScrollLrc(120)
+    if (oldLine == null || line - oldLine != 1) return handleScrollLrc(360)
 
     // Luminous Harmonic: 默认下一句开始唱的同时立即平滑滚动（滚动动画本身 700ms 缓动形成平滑上移）；
     // "延迟歌词滚动"设置开启时恢复 600ms 延迟（当前句唱完片刻再上移）
@@ -287,7 +292,7 @@ export default ({ isPlay, lyric, playProgress, isShowLyricProgressSetting, offse
   watch(dom_lyric, (node) => {
     layoutObserver?.disconnect()
     if (!node) return
-    layoutObserver = new window.ResizeObserver(() => { handleScrollLrc(0) })
+    layoutObserver = new window.ResizeObserver(() => { handleScrollLrc(80) })
     layoutObserver.observe(node)
     if (dom_lyric_text.value) layoutObserver.observe(dom_lyric_text.value)
   }, { flush: 'post' })

@@ -72,7 +72,7 @@ async function main() {
   function scrollTarget(split) {
     const container = { scrollTop: 0, clientHeight: 600, scrollHeight: 3000, getBoundingClientRect: () => ({ top: 100 }) }
     const line = { clientHeight: 80, getBoundingClientRect: () => ({ top: 1000 }) }
-    const fn = new Function('dom_lyric', 'dom_lines', 'lyric', 'isSkipMouseEnter', 'isStopScroll', 'getScrollAnchorRatio', 'centerActiveLine', 'document', 'window', 'cancelScrollFn', scrollBody + ';return handleScrollLrc')({ value: container }, [line], { line: 0 }, false, { value: false }, () => split ? .5 : .38, () => split, { documentElement: { classList: { contains: () => true } } }, {}, null)
+    const fn = new Function('dom_lyric', 'dom_lines', 'lyric', 'isSkipMouseEnter', 'isStopScroll', 'getScrollAnchorRatio', 'centerActiveLine', 'document', 'window', 'cancelScrollFn', 'onScrollStart', scrollBody + ';return handleScrollLrc')({ value: container }, [line], { line: 0 }, false, { value: false }, () => split ? .5 : .38, () => split, { documentElement: { classList: { contains: () => true } } }, {}, null, () => {})
     fn(0)
     return container.scrollTop
   }
