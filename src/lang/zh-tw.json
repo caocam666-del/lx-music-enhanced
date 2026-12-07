@@ -973,5 +973,11 @@
   "setting__global_cover_color_strong": "鮮明",
   "ui_back_to_top": "回到頂部",
   "setting__basic_source_custom": "自訂來源",
-  "setting__basic_source_custom_tip": "勾選的來源會參與播放失敗後的自動換源；不勾選則全部參與。"
+  "setting__basic_source_custom_tip": "勾選的來源會參與播放失敗後的自動換源；不勾選則全部參與。",
+  "setting__wallpaper_readability": "桌布可讀性",
+  "setting__wallpaper_readability_tip": "壓暗桌布並加深卡片底色，讓文字與控制項在任何主題下都清晰。",
+  "setting__wallpaper_scrim": "桌布壓暗",
+  "setting__play_detail_translation_font": "歌詞翻譯字級",
+  "setting__play_detail_translation_font_tip": "單獨調整翻譯／羅馬音行的字級，不影響主歌詞。",
+  "user_api_import__summary": "匯入完成：成功 {success} 個，失敗 {failed} 個"
 }

@@ -71,27 +71,54 @@ export default {
         void dialog(this.$t('user_api_import__failed', { message: err.message }))
       })
     },
-    handleImport() {
-      if (this.userApi.list.length > 20) {
+    async handleImport() {
+      if (userApi.list.length > 20) {
         this.$dialog({
           message: this.$t('user_api__max_tip'),
           confirmButtonText: this.$t('ok'),
         })
         return
       }
-      void showSelectDialog({
+      const result = await showSelectDialog({
         title: this.$t('user_api__import_file'),
-        properties: ['openFile'],
+        // 允许一次选择多个脚本，逐个导入
+        properties: ['openFile', 'multiSelections'],
         filters: [
           { name: 'LX API File', extensions: ['js'] },
           { name: 'All Files', extensions: ['*'] },
         ],
-      }).then(async result => {
-        if (result.canceled) return
-        return readFile(result.filePaths[0]).then(async data => {
-          return this.importUserApi(data.toString())
+      }).catch(() => null)
+      if (!result || result.canceled) return
+      const filePaths = result.filePaths ?? []
+      if (!filePaths.length) return
+      // 先按「现有数量 + 选中数量」预检，避免导入到一半才发现超限
+      if (userApi.list.length + filePaths.length > 20) {
+        this.$dialog({
+          message: this.$t('user_api__max_tip'),
+          confirmButtonText: this.$t('ok'),
         })
-      })
+        return
+      }
+      const failures = []
+      let imported = 0
+      for (const filePath of filePaths) {
+        const name = filePath.split(/[/\\]/).pop() ?? filePath
+        try {
+          const data = await readFile(filePath)
+          const { apiList } = await importUserApi(data.toString())
+          userApi.list = apiList
+          imported++
+        } catch (err) {
+          // 单个文件读取或导入失败不能中断其余文件
+          failures.push({ name, message: err?.message ?? String(err) })
+        }
+      }
+      if (failures.length) {
+        const summary = [this.$t('user_api_import__summary', { success: imported, failed: failures.length })]
+          .concat(failures.map(item => `${item.name}: ${item.message}`))
+          .join('\n')
+        void dialog(this.$t('user_api_import__failed', { message: summary }))
+      }
     },
     handleExport() {
 

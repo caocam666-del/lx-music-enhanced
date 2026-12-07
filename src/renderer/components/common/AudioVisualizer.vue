@@ -77,6 +77,9 @@ export default {
 
     let lastFitW = 0
     let lastFitH = 0
+    let lastFrameTs = 0
+    // 暂停后的衰减时间常数：0.15s，约 0.8s 完全消失
+    const DECAY_TAU = 0.15
     const fitCanvas = () => {
       const cvs = dom_canvas.value
       if (!cvs) return
@@ -95,9 +98,12 @@ export default {
       lastFitH = h
     }
 
-    const draw = () => {
+    const draw = now => {
       const cvs = dom_canvas.value
       if (!cvs) return
+      // 时间步长：暂停衰减与帧率无关，避免高刷屏衰减过快
+      const dt = lastFrameTs ? Math.min(0.1, Math.max(0, (now - lastFrameTs) / 1000)) : 1 / 60
+      lastFrameTs = now
       // Luminous Harmonic: 自愈 — 详情页进出场动画期间 fitCanvas 可能测到过渡中的容器尺寸,
       // 画布与容器不一致会导致频谱整体偏移; 每帧比对, 不一致立即重新适配 (一帧内自愈)
       const parentEl = cvs.parentElement
@@ -121,24 +127,35 @@ export default {
       if (analyser && (!dataArray || dataArray.length !== analyser.frequencyBinCount)) {
         dataArray = new Uint8Array(analyser.frequencyBinCount)
       }
-      if (analyser) analyser.getByteFrequencyData(dataArray)
+      // 暂停时不再采样，只做平滑衰减，保证「声音停下后频谱慢慢退去」的自然观感
+      if (playing && analyser) analyser.getByteFrequencyData(dataArray)
 
       // 更新平滑值 (镜像: 只算半数, 绘制时镜像)
+      const decayK = 1 - Math.exp(-dt / DECAY_TAU)
       let bass = 0
+      let energy = 0
       for (let i = 0; i < HALF_BARS; i++) {
         const t = i / HALF_BARS
         const bin = Math.floor(Math.pow(t, 0.7) * (dataArray?.length || HALF_BARS))
-        const raw = dataArray ? dataArray[bin] / 255 : 0.02
-        const target = Math.max(0.02, raw)
-        smoothed[i] += (target - smoothed[i]) * (playing ? 0.28 : 0.08)
-        if (!playing) smoothed[i] *= 0.8
+        const raw = playing && dataArray ? dataArray[bin] / 255 : 0
+        const target = Math.max(playing ? 0.02 : 0, raw)
+        if (playing) smoothed[i] += (target - smoothed[i]) * 0.28
+        else smoothed[i] += (0 - smoothed[i]) * decayK
+        if (smoothed[i] < 0.002) smoothed[i] = 0
+        energy += smoothed[i]
         if (i < 8) bass += smoothed[i]
-        peakHold[i] *= playing ? 1 : 0.85
+        peakHold[i] *= playing ? 1 : Math.exp(-dt / (DECAY_TAU * 1.6))
         peakHold[i] = Math.max(peakHold[i] - 0.012, smoothed[i])
       }
       bass /= 8
       bassPulse += (bass - bassPulse) * 0.08
       if (playing) rotation += 0.0012
+      // 暂停且已完全衰减：停帧，不再空转 rAF
+      if (!playing && energy < 0.01) {
+        ctx.clearRect(0, 0, w, h)
+        animationFrameId = 0
+        return
+      }
 
       const ringR = inner * (1 + bassPulse * 0.06)
       const bw = Math.max(1.6, (Math.PI * 2 * ringR / (HALF_BARS * 2)) * 0.42)
@@ -247,7 +264,17 @@ export default {
   height: 100%;
   pointer-events: none;
   display: block;
+  // 仅淡入，不用 transform：外层 .soundField 用 !important 定位，transform 会被覆盖
+  animation: circle-visualizer-in 280ms cubic-bezier(.22,.78,.25,1) backwards;
 }
+@keyframes circle-visualizer-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .content { animation: none; }
+}
+:global(.disableAnimation) .content { animation: none; }
 .canvas {
   display: block;
   width: 100%;

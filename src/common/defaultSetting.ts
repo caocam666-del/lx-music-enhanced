@@ -182,6 +182,8 @@ const defaultSetting: LX.AppSetting = {
   'list.actionButtonsVisible': false,
   'common.playBarColorSource': 'theme',
   'common.globalCoverColor': 'off',
+  'common.wallpaperScrim': 20,
+  'playDetail.translationFontScale': 100,
   'playDetail.layout': 'standard',
   'playDetail.windowControls': 'always',
   'list.localCoverOnline': false,

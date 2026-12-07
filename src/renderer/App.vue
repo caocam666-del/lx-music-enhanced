@@ -13,6 +13,9 @@
       <div class="blob blob-2"></div>
       <div class="blob blob-3"></div>
     </div>
+    <!-- Luminous Harmonic: 壁纸可读性蒙层 — 位于背景层之上、内容之下；
+         仅在有壁纸时生效（:has 检测），按主题明暗选择黑/白蒙层。 -->
+    <div id="lx-wallpaper-scrim" aria-hidden="true"></div>
 
     <!--
       Luminous Harmonic: 把 #left 和 #right 包进 #main, 高度填满剩余空间,
@@ -43,6 +46,7 @@ import { useRouter } from '@common/utils/vueRouter'
 import useApp from '@renderer/core/useApp'
 import useGlobalCoverTheme from '@renderer/core/useApp/useGlobalCoverTheme'
 import { appSetting } from '@renderer/store/setting'
+import { themeShouldUseDarkColors } from '@renderer/store'
 import { applyWallpaper, restoreWallpaperEngine } from '@renderer/utils/wallpaper'
 import { applyVisualPreferences } from '@renderer/utils/visualPreferences'
 import { restartApp } from '@renderer/utils/ipc'
@@ -57,6 +61,17 @@ useGlobalCoverTheme()
 // Luminous Harmonic: 首屏渲染前恢复全部视觉偏好 (圆角/卡片透明度/背景透明度/背景强度/模糊) —
 // 与外观与主题页的 applyUI 共用同一实现, 修复"启动半透明、必须进外观与主题页才恢复"
 applyVisualPreferences()
+// 壁纸可读性：蒙层颜色按主题明暗选择（深色主题用黑、浅色主题用白），
+// 这样"压暗/提亮"都只会增加正文对比度，不会把深色文字压在暗背景上。
+const applyWallpaperScrim = () => {
+  const value = Number(appSetting['common.wallpaperScrim'])
+  const clamped = Number.isFinite(value) ? Math.min(80, Math.max(0, value)) : 20
+  document.documentElement.style.setProperty('--wallpaper-scrim-opacity', String(clamped / 100))
+}
+watch(() => appSetting['common.wallpaperScrim'], applyWallpaperScrim, { immediate: true })
+watch(themeShouldUseDarkColors, dark => {
+  document.documentElement.dataset.themeDark = dark ? '1' : '0'
+}, { immediate: true })
 watch(() => appSetting['common.uiDensity'], (density) => {
   document.documentElement.dataset.uiDensity = density || 'comfortable'
 }, { immediate: true })
@@ -206,6 +221,28 @@ html.lx-maximized.transparent {
   // Luminous Harmonic: 显式抬到背景层(#luminous-bg z-index:-1)之上, 保证内容无论如何都在流光背景前面
   position: relative;
   z-index: 1;
+}
+
+// ---------- 壁纸可读性蒙层 ----------
+// 只覆盖背景（z-index:0，位于 #luminous-bg 之后、#main/#player 之前），
+// 因此卡片与文字保持清晰，不会被蒙层糊住。
+#lx-wallpaper-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: #000;
+}
+// 浅色主题用白色蒙层：压暗会让深色文字失去对比度，提亮才是正确方向。
+html[data-theme-dark='0'] #lx-wallpaper-scrim {
+  background: #fff;
+}
+// 仅在确实存在壁纸时启用，避免无壁纸时把普通主题背景压暗。
+#container:has(#lx-wallpaper-bg[style*='url(']) #lx-wallpaper-scrim,
+#container:has(#lx-wallpaper-video[src]) #lx-wallpaper-scrim {
+  opacity: var(--wallpaper-scrim-opacity, 0.2);
 }
 
 // Scope cover tint to the main pane. #player and the detail overlay are siblings

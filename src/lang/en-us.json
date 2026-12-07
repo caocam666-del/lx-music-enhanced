@@ -976,5 +976,11 @@
   "setting__global_cover_color_strong": "Vivid",
   "ui_back_to_top": "Back to top",
   "setting__basic_source_custom": "Custom sources",
-  "setting__basic_source_custom_tip": "Selected sources are used for automatic source switching on playback failure. Select none to include all."
+  "setting__basic_source_custom_tip": "Selected sources are used for automatic source switching on playback failure. Select none to include all.",
+  "setting__wallpaper_readability": "Wallpaper readability",
+  "setting__wallpaper_readability_tip": "Darken the wallpaper and card surfaces so text and controls stay legible under any theme.",
+  "setting__wallpaper_scrim": "Wallpaper dimming",
+  "setting__play_detail_translation_font": "Translation font size",
+  "setting__play_detail_translation_font_tip": "Adjust translation/romanization lines only, without changing the main lyrics.",
+  "user_api_import__summary": "Import finished: {success} succeeded, {failed} failed"
 }

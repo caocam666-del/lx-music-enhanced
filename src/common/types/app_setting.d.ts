@@ -668,6 +668,10 @@ declare global {
       /** Allow title/artist/album lookups when a local track has no embedded art. */
       'common.playBarColorSource': 'theme' | 'cover'
       'common.globalCoverColor': 'off' | 'soft' | 'strong'
+      /** 自定义壁纸压暗强度 0-80，用于保证任意主题下文字清晰 */
+      'common.wallpaperScrim': number
+      /** 歌词翻译/罗马音行字号百分比 */
+      'playDetail.translationFontScale': number
       'playDetail.layout': 'standard' | 'split'
       'playDetail.windowControls': 'always' | 'auto'
       'list.localCoverOnline': boolean

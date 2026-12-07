@@ -53,7 +53,76 @@ const contrast = (first: ColorTriple, second: ColorTriple) => {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
-export const buildCoverProperties = (accent: ColorTriple, mode: CoverColorMode, dark: boolean): ThemeProperties => {
+/** 把封面色相以极低权重混入表面色，保持明暗观感不变（近白表面允许极小亮度下沉以便色相可见）。 */
+export const tintSurface = (base: ColorTriple, accent: ColorTriple, weight: number): ColorTriple => {
+  const [bh, bs, bl] = toHsl(base)
+  const [ah, as] = toHsl(accent)
+  const hueDelta = ((ah - bh + 1.5) % 1) - 0.5
+  // 权重上限 0.12：只做色相倾向，不改变明暗观感
+  const w = clamp(weight, 0, 0.12)
+  const hue = (bh + hueDelta * w + 1) % 1
+  // 饱和度轻微靠拢，避免灰卡片突然变鲜艳
+  const saturation = clamp(bs + (clamp(as, 0, 0.7) - bs) * w * 2.2, 0, 0.7)
+  // 近白表面（L>0.8）几乎没有色相空间：允许 ≤2% 的亮度下沉，肉眼仍视为同一亮度，
+  // 但足以让卡片出现可辨识的封面色调。深色/中灰表面亮度严格不变。
+  const headroom = bl > 0.8 ? Math.min(0.02, w * 0.22) : 0
+  return fromHsl([hue, saturation, bl - headroom]).map(Math.round) as ColorTriple
+}
+
+/** 半透明前景叠加到不透明底色上的结果（用于对比度兜底计算）。 */
+export const blendOver = (foreground: ColorTriple, background: ColorTriple, alpha: number): ColorTriple =>
+  foreground.map((value, index) => value * clamp(alpha, 0, 1) + background[index] * (1 - clamp(alpha, 0, 1))) as ColorTriple
+
+export const contrastRatio = (first: ColorTriple, second: ColorTriple) => contrast(first, second)
+
+const WINDOW_CONTROL_BASE: ColorTriple = [17, 23, 34]
+const WINDOW_CONTROL_ALPHA = 0.68
+const MIN_ICON_CONTRAST = 4.5
+
+/**
+ * 详情页右上角窗口按钮的表面色。
+ *
+ * 封面色只以 12% 混入深色底，保持"深色半透明玻璃"观感；如果叠加到最坏情况
+ * （纯白封面）后白色图标对比度仍不足 4.5:1，则回退为纯深色并提高不透明度。
+ */
+export const windowControlSurface = (accent: ColorTriple | null) => {
+  const white: ColorTriple = [255, 255, 255]
+  const attempt = (weight: number, alpha: number) => {
+    const surface = accent ? tintSurface(WINDOW_CONTROL_BASE, accent, weight) : WINDOW_CONTROL_BASE
+    // 最坏情况：半透明表面叠在纯白背景上（浅色封面/浅色壁纸）
+    const composited = blendOver(surface, white, alpha)
+    return { surface, alpha, contrast: contrast(white, composited) }
+  }
+  // 没有封面色时不带任何色相
+  if (!accent) {
+    const plain = attempt(0, WINDOW_CONTROL_ALPHA)
+    return {
+      tinted: false,
+      surface: `rgb(${plain.surface.join(' ')} / ${plain.alpha})`,
+      stroke: 'rgb(255 255 255 / .25)',
+      contrast: plain.contrast,
+    }
+  }
+  const tinted = attempt(0.12, WINDOW_CONTROL_ALPHA)
+  if (tinted.contrast >= MIN_ICON_CONTRAST) {
+    return {
+      tinted: true,
+      surface: `rgb(${tinted.surface.join(' ')} / ${tinted.alpha})`,
+      stroke: 'rgb(255 255 255 / .25)',
+      contrast: tinted.contrast,
+    }
+  }
+  // 回退：不再带色相，并加深表面，确保图标始终清晰
+  const fallback = attempt(0, 0.86)
+  return {
+    tinted: false,
+    surface: `rgb(${fallback.surface.join(' ')} / ${fallback.alpha})`,
+    stroke: 'rgb(255 255 255 / .3)',
+    contrast: fallback.contrast,
+  }
+}
+
+export const buildCoverProperties = (accent: ColorTriple, mode: CoverColorMode, dark: boolean, surface?: ColorTriple | null): ThemeProperties => {
   // Only accent ramps: createThemeColors also builds body-ink ramps, which must
   // never replace readable theme text or custom lyric/desktop colors.
   const generated = createThemeColors(rgb(accent), undefined, dark, false) as ThemeProperties
@@ -63,6 +132,20 @@ export const buildCoverProperties = (accent: ColorTriple, mode: CoverColorMode, 
   properties['--color-on-primary'] = ink
   properties['--global-cover-accent'] = rgb(accent)
   properties['--global-cover-glow'] = `rgba(${accent.join(', ')}, ${mode === 'strong' ? '0.13' : '0.07'})`
+  // 卡片表面只做极轻色相偏移（亮度严格保持），否则会破坏明暗主题的层次感。
+  if (surface) {
+    const weight = mode === 'strong' ? 0.09 : 0.045
+    const tinted = rgb(tintSurface(surface, accent, weight))
+    const elevated = rgb(tintSurface(surface, accent, weight * 1.5))
+    Object.assign(properties, {
+      '--ui-surface': tinted,
+      '--ui-panel': `color-mix(in srgb, ${tinted} 84%, transparent)`,
+      '--ui-elevated': `color-mix(in srgb, ${elevated} 96%, var(--color-font) 4%)`,
+      '--ui-muted': `color-mix(in srgb, var(--color-font) 68%, ${tinted})`,
+      '--ui-hover': 'color-mix(in srgb, var(--color-primary) 7%, color-mix(in srgb, var(--color-font) 6%, transparent))',
+      '--ui-selected': `color-mix(in srgb, var(--color-primary) 13%, ${tinted})`,
+    })
+  }
   // Root aliases are computed where declared. Rebind accent-only aliases here
   // so descendants do not inherit the already-resolved original root hue.
   Object.assign(properties, {
@@ -104,7 +187,7 @@ export const createCoverPropertyLayer = (style: CSSStyleDeclaration) => {
 
 interface CoverThemeOptions {
   target: HTMLElement
-  readBase: () => { primary: string, dark: boolean }
+  readBase: () => { primary: string, dark: boolean, surface?: string }
   requestFrame: (callback: FrameRequestCallback) => number
   cancelFrame: (id: number) => void
   now: () => number
@@ -132,7 +215,7 @@ export const createCoverThemeController = (options: CoverThemeOptions) => {
     const from = visibleAccent ?? primary
     const commit = () => {
       visibleAccent = target
-      layer.apply(buildCoverProperties(target, mode, base.dark))
+      layer.apply(buildCoverProperties(target, mode, base.dark, parseThemeRgb(base.surface ?? '')))
       options.target.setAttribute('data-cover-tint', mode)
     }
     if (options.reducedMotion()) { commit(); return }

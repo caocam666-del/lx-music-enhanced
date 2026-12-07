@@ -107,6 +107,21 @@ dd
           button(v-if="wallpaper" style="padding:4px 10px;border-radius:6px;border:1px solid var(--glass-stroke);background:color-mix(in srgb, var(--glass-card, transparent) calc(var(--glass-alpha, .8) * 100%), transparent);color:var(--color-font);cursor:pointer;font-size:12px" @click="clearWallpaper") 清除
 
 dd
+  h3#wallpaper_readability {{ $t('setting__wallpaper_readability') }}
+  div
+    p.p {{ $t('setting__wallpaper_readability_tip') }}
+    .gap-top
+      label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
+        span {{ $t('setting__wallpaper_scrim') }}
+        span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ appSetting['common.wallpaperScrim'] }}%
+      input(
+        type="range" min="0" max="80" step="5"
+        :value="appSetting['common.wallpaperScrim']"
+        style="width:100%;accent-color:var(--color-primary)"
+        :aria-label="$t('setting__wallpaper_scrim')"
+        @input="updateSetting({'common.wallpaperScrim': Number($event.target.value)})")
+
+dd
   h3#basic_playbar_color_source {{ $t('setting__playbar_color_source') }}
   div
     base-checkbox.gap-left(id="setting_playbar_color_theme" name="setting_playbar_color_source" need :model-value="appSetting['common.playBarColorSource']" value="theme" :label="$t('setting__playbar_color_theme')" @update:model-value="updateSetting({'common.playBarColorSource': $event})")

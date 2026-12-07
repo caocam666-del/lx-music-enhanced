@@ -185,12 +185,29 @@ export default {
         textAlign: appSetting['playDetail.style.align'],
       }
     })
+    // TRANSLATION_SCALE_HELPER_START
+    /**
+     * 翻译/罗马音行的字号倍数。
+     * 100 为默认（与历史 0.58em 完全一致）；非法值一律回退 1，避免歌词尺寸异常。
+     */
+    const normalizeTranslationScale = value => {
+      const num = Number(value)
+      if (!Number.isFinite(num) || num <= 0) return 1
+      return Math.min(160, Math.max(70, Math.round(num))) / 100
+    }
+    // TRANSLATION_SCALE_HELPER_END
     const lrcFontSize = computed(() => {
       let size = appSetting['playDetail.style.fontSize'] / 100
       if (isFullscreen.value) size = size *= 1.4
       return {
         '--playDetail-lrc-font-size': size + 'rem',
+        // 只作用于 .extended（翻译/罗马音），主歌词仍使用 --playDetail-lrc-font-size
+        '--lyric-translation-scale': String(normalizeTranslationScale(appSetting['playDetail.translationFontScale'])),
       }
+    })
+    // 字号变化会改变每行实际高度，滚动锚点必须按新尺寸重新计算
+    watch(() => appSetting['playDetail.translationFontScale'], () => {
+      void nextTick(() => { handleScrollLrc(0) })
     })
 
     // Luminous Harmonic: Ctrl+滚轮在 window 捕获阶段全局缩放歌词字号 —
@@ -345,7 +362,8 @@ export default {
       &:hover { opacity: .8; }
 
       .extended {
-        font-size: 0.58em;
+        // 0.58em 为历史基准；倍数 1 时计算结果与旧值完全一致
+        font-size: calc(0.58em * var(--lyric-translation-scale, 1));
         line-height: 1.55;
         font-weight: 400;
         letter-spacing: 0;

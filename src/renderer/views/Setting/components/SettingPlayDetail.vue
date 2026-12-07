@@ -66,6 +66,22 @@ dd
     base-checkbox.gap-left(id="setting_play_detail_lrc_font" :model-value="appSetting['playDetail.style.lrcFontMode'] === true" :label="$t('setting__play_detail_lrc_font')" @update:model-value="setLrcFontMode(true)")
     base-checkbox.gap-left(id="setting_play_detail_lrc_line" :model-value="appSetting['playDetail.style.lrcFontMode'] === false" :label="$t('setting__play_detail_lrc_line')" @update:model-value="setLrcFontMode(false)")
 
+dd
+  // Luminous Harmonic: 翻译/罗马音字号 — 只作用于 .extended，不影响主歌词
+  h3#play_detail_translation_font {{ $t('setting__play_detail_translation_font') }}
+  div
+    div(:class="$style.rangeRow")
+      span(:class="$style.rangeValue") {{ translationFontScale }}%
+      common-setting-reset-btn(setting-key="playDetail.translationFontScale" :label="$t('setting__play_detail_translation_font')" :modified="translationFontScale !== 100")
+    input(
+      :class="$style.range"
+      type="range" min="70" max="160" step="5"
+      :value="translationFontScale"
+      :aria-label="$t('setting__play_detail_translation_font')"
+      @input="handleTranslationFontInput"
+    )
+    p.p(:class="$style.rangeTip") {{ $t('setting__play_detail_translation_font_tip') }}
+
 </template>
 
 <script>
@@ -103,11 +119,24 @@ export default {
       // 立即重建歌词引擎，让逐字/逐行切换立即生效
       setLyricMode(boolValue)
     }
+    // 翻译/罗马音字号：70-160%，默认 100%（与历史样式一致）
+    const translationFontScale = computed(() => {
+      const num = Number(appSetting['playDetail.translationFontScale'])
+      if (!Number.isFinite(num) || num <= 0) return 100
+      return Math.min(160, Math.max(70, Math.round(num)))
+    })
+    const handleTranslationFontInput = (event) => {
+      const next = Number(event.target.value)
+      if (!Number.isFinite(next)) return
+      updateSetting({ 'playDetail.translationFontScale': Math.min(160, Math.max(70, Math.round(next))) })
+    }
     return {
       appSetting,
       updateSetting,
       setBackgroundMode,
       setLrcFontMode,
+      translationFontScale,
+      handleTranslationFontInput,
       accentSwatches: [
         { value: 'cover', label: window.i18n.t('setting__play_detail_ui_accent_cover') },
         ...ACCENT_SWATCHES,
@@ -205,5 +234,33 @@ export default {
   background: var(--color-primary);
   border: 2px solid var(--color-content-background);
   pointer-events: none;
+}
+
+// Luminous Harmonic: 翻译字号滑块 — 与其它设置页 range 保持一致的观感
+.rangeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.rangeValue {
+  min-width: 44px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.range {
+  width: 100%;
+  max-width: 420px;
+  height: 20px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.rangeTip {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: .72;
 }
 </style>

@@ -976,5 +976,11 @@
   "setting__global_cover_color_strong": "鲜明",
   "ui_back_to_top": "回到顶部",
   "setting__basic_source_custom": "自定义源",
-  "setting__basic_source_custom_tip": "勾选的源会参与播放失败后的自动换源；不勾选则全部参与。"
+  "setting__basic_source_custom_tip": "勾选的源会参与播放失败后的自动换源；不勾选则全部参与。",
+  "setting__wallpaper_readability": "壁纸可读性",
+  "setting__wallpaper_readability_tip": "压暗壁纸并加深卡片底色，让文字与控件在任何主题下都清晰。",
+  "setting__wallpaper_scrim": "壁纸压暗",
+  "setting__play_detail_translation_font": "歌词翻译字号",
+  "setting__play_detail_translation_font_tip": "单独调整翻译/罗马音行的字号，不影响主歌词。",
+  "user_api_import__summary": "导入完成：成功 {success} 个，失败 {failed} 个"
 }

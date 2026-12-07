@@ -10,7 +10,7 @@
     <div :class="$style.revealEdge" aria-hidden="true" @mouseenter="hovered = true" />
     <div data-titlebar-blank :class="$style.blankSpace" aria-hidden="true" />
     <div :class="$style.dragSpace" aria-hidden="true" />
-    <div :class="$style.controls">
+    <div :class="$style.controls" :style="controlsStyle" :data-window-controls-tinted="controlsStyle ? 'true' : 'false'">
       <button type="button" data-detail-window-action="hide" :title="$t('player__hide_detail_tip')" :aria-label="$t('player__hide_detail_tip')" @click="hide">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
       </button>
@@ -32,13 +32,26 @@ import { computed, ref } from '@common/utils/vueTools'
 import { isFullscreen } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
 import { setShowPlayerDetail } from '@renderer/store/player/action'
+import { coverAccent } from '@renderer/store/player/state'
 import { closeWindow, minWindow, setFullScreen } from '@renderer/utils/ipc'
+import { parseThemeRgb, windowControlSurface } from '@renderer/utils/globalCoverTheme'
 import { useTitlebarDoubleClick } from '@renderer/utils/compositions/useTitlebarDoubleClick'
 
 defineProps({ side: { type: String, default: 'right' } })
 const hovered = ref(false)
 const autoHide = computed(() => appSetting['playDetail.windowControls'] === 'auto')
 const themeBackground = computed(() => appSetting['playDetail.backgroundMode'] === 'theme')
+// 封面取色模式下让三键融入详情页；主题模式仍用 .theme 的中性样式。
+// 对比度由 windowControlSurface 计算并在不足时自动回退为纯深色。
+const controlsStyle = computed(() => {
+  if (themeBackground.value) return null
+  const surface = windowControlSurface(parseThemeRgb(coverAccent.value))
+  return {
+    '--window-control-surface': surface.surface,
+    '--window-control-stroke': surface.stroke,
+    '--window-control-ink': '#fff',
+  }
+})
 const { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick } = useTitlebarDoubleClick()
 const onLeave = () => { hovered.value = false; cancelTitlebarDoubleClick() }
 const hide = () => { setShowPlayerDetail(false) }

@@ -21,9 +21,12 @@ export default () => {
         // The accent layer is main-scoped, while setTheme writes :root. Reading
         // root is always the actual base theme, never our previous cover blend.
         const root = getComputedStyle(document.documentElement)
-        const background = parseThemeRgb(root.getPropertyValue('--color-content-background'))
+        const surfaceValue = root.getPropertyValue('--color-content-background')
+        const background = parseThemeRgb(surfaceValue)
         return {
           primary: root.getPropertyValue('--color-primary'),
+          // 卡片底色以主题内容背景为基准做色相微调，亮度保持原值
+          surface: surfaceValue,
           dark: background ? (background[0] * 0.299 + background[1] * 0.587 + background[2] * 0.114) < 128 : themeShouldUseDarkColors.value,
         }
       },

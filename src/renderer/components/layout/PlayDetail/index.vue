@@ -5,8 +5,9 @@
 transition(
   :enter-active-class="detailEnterActive" :enter-from-class="detailEnterFrom"
   :leave-active-class="detailLeaveActive" :leave-to-class="detailLeaveTo"
-  @before-enter="handleDetailBeforeEnter" @after-enter="handleAfterEnter" @after-leave="handleAfterLeave")
-  .container(v-if="isShowPlayerDetail" data-player-detail :class="{ splitLayout: appSetting['playDetail.layout'] === 'split', fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
+  @before-enter="handleDetailBeforeEnter" @after-enter="handleAfterEnter"
+  @before-leave="handleDetailBeforeLeave" @after-leave="handleAfterLeave")
+  .container(v-if="isShowPlayerDetail" ref="containerRef" data-player-detail :class="{ splitLayout: appSetting['playDetail.layout'] === 'split', fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
     DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="!appSetting['player.audioVisualization'] && ['rhythm', 'pulse'].includes(appSetting['playDetail.flowMode']) ? 'static' : appSetting['playDetail.flowMode']")
     //- Luminous Harmonic: 兜底"X 关闭"按钮, 永远可见 (不依赖 visibled), z-index 高于容器
@@ -21,7 +22,7 @@ transition(
             img.img(
               v-if="musicInfo.pic"
               :src="musicInfo.pic"
-              :style="{ animationPlayState: isPlay ? 'running' : 'paused' }"
+              :style="{ animationPlayState: isSquareArtwork || !isPlay ? 'paused' : 'running' }"
               @load="handleCoverLoad"
             )
             .emptyArtwork(v-else) LX
@@ -201,6 +202,92 @@ export default {
 
     // Luminous Harmonic: 频谱跟随 .artwork 实际尺寸 — 用 ref 测 .artwork width, 让 .soundField = artwork + 40px
     const artworkRef = ref(null)
+    const containerRef = ref(null)
+
+    /**
+     * 一次性动画工具：所有 WAAPI 动画集中登记，切换/卸载时统一取消，
+     * 避免残留 fill 样式影响下一次进出场。
+     */
+    let motionAnimations = []
+    const motionReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.classList.contains('disableAnimation')
+    const cancelMotion = () => {
+      for (const animation of motionAnimations) {
+        try { animation.cancel() } catch {}
+      }
+      motionAnimations = []
+    }
+    const playMotion = (element, keyframes, options, holdOnFinish = false) => {
+      if (!element || typeof element.animate !== 'function') return null
+      const animation = element.animate(keyframes, options)
+      motionAnimations.push(animation)
+      const release = () => {
+        const index = motionAnimations.indexOf(animation)
+        if (index > -1) motionAnimations.splice(index, 1)
+        try { animation.cancel() } catch {}
+      }
+      animation.onfinish = () => {
+        // holdOnFinish：离场飞回需要保留最后一帧直到容器移除
+        if (!holdOnFinish) release()
+      }
+      animation.oncancel = () => {
+        const index = motionAnimations.indexOf(animation)
+        if (index > -1) motionAnimations.splice(index, 1)
+      }
+      return animation
+    }
+    const DETAIL_EASE = 'cubic-bezier(.22,.78,.25,1)'
+
+    /** 错峰入场：封面由 FLIP 负责，其余区域依次浮现，整体不超过约 480ms。 */
+    const playEntranceStagger = (rootElement) => {
+      if (motionReduced()) return
+      const root = rootElement ?? containerRef.value
+      if (!root?.querySelector) return
+      const meta = root.querySelector('.meta')
+      const footer = root.querySelector('.detailFooter')
+      // 右栏在播放列表/评论视图下没有 data-detail-pane，退化为按位置取
+      const right = root.querySelector('[data-detail-pane]') ?? root.querySelector('.main > .right')
+      // fill: backwards —— 延迟期间就应用首帧，避免元素先完整显示再跳回透明
+      playMotion(meta, [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { duration: 300, delay: 90, easing: DETAIL_EASE, fill: 'backwards' })
+      playMotion(footer, [
+        { opacity: 0, transform: 'translateY(10px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { duration: 320, delay: 60, easing: DETAIL_EASE, fill: 'backwards' })
+      playMotion(right, [
+        { opacity: 0, transform: 'translateX(12px)' },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 340, delay: 130, easing: DETAIL_EASE, fill: 'backwards' })
+    }
+
+    /** 常规 / 两栏布局切换：左右两栏轻微交叉淡入位移，不做整页重建。 */
+    const playLayoutSwap = () => {
+      if (motionReduced()) return
+      const root = containerRef.value
+      if (!root) return
+      const left = root.querySelector('.main > .left')
+      const right = root.querySelector('[data-detail-pane]') ?? root.querySelector('.main > .right')
+      playMotion(left, [
+        { opacity: 0.6, transform: 'translateX(-12px)' },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 300, easing: DETAIL_EASE })
+      playMotion(right, [
+        { opacity: 0.6, transform: 'translateX(12px)' },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 300, delay: 20, easing: DETAIL_EASE })
+    }
+
+    /** 方形 / 圆形封面切换：圆角由 CSS 过渡，这里补一次轻微缩放强调「形变」。 */
+    const playArtworkMorph = () => {
+      if (motionReduced()) return
+      playMotion(artworkRef.value, [
+        { transform: 'scale(.97)' },
+        { transform: 'scale(1)' },
+      ], { duration: 320, easing: DETAIL_EASE })
+    }
+    watch(isSquareArtwork, playArtworkMorph, { flush: 'post' })
     const artworkSize = ref(320)
     const updateArtworkSize = () => {
       if (artworkRef.value) {
@@ -222,7 +309,13 @@ export default {
       }
       void nextTick(updateArtworkSize)
     }, { flush: 'post', immediate: true })
-    watch(() => appSetting['playDetail.layout'], () => { void nextTick(updateArtworkSize) }, { flush: 'post' })
+    watch(() => appSetting['playDetail.layout'], () => {
+      void nextTick(() => {
+        updateArtworkSize()
+        // 布局从 grid 改为 display:contents 后尺寸才最终确定，等一帧再测量与动画
+        requestAnimationFrame(playLayoutSwap)
+      })
+    }, { flush: 'post' })
     onMounted(() => {
       updateArtworkSize()
       window.addEventListener('resize', updateArtworkSize)
@@ -231,6 +324,7 @@ export default {
       window.removeEventListener('resize', updateArtworkSize)
       artworkResizeObserver?.disconnect()
       artworkResizeObserver = null
+      cancelMotion()
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio
     // Luminous Harmonic: 外扩从 40px 提到 72px — 频谱条长从 18px 增到 ~34px, 环形频谱肉眼可见
@@ -292,16 +386,19 @@ export default {
       setShowPlayComment(false)
     }
 
-    const handleDetailBeforeEnter = () => {
+    const handleDetailBeforeEnter = element => {
       const source = document.querySelector('#player [data-player-artwork] img')
       const sourceRect = source?.getBoundingClientRect()
       const sourceRadius = source ? getComputedStyle(source).borderRadius : '10px'
+      // before-enter 时子节点已挂载但尚未插入文档：此处同步起动画可避免「先显示再透明」的闪烁
+      playEntranceStagger(element)
+      // 封面 FLIP 需要真实布局坐标，等一帧后再测
       requestAnimationFrame(() => {
         const target = artworkRef.value
         if (!target) return
         const rect = target.getBoundingClientRect()
         const targetRadius = getComputedStyle(target).borderRadius
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('disableAnimation')
+        const reduced = motionReduced()
         if (!sourceRect?.width || !rect.width || reduced || typeof target.animate !== 'function') {
           target.animate?.([{ opacity: 0.82, transform: 'scale(.97)' }, { opacity: 1, transform: 'scale(1)' }], { duration: reduced ? 1 : 180, easing: 'ease-out' })
           return
@@ -312,9 +409,37 @@ export default {
         const animation = target.animate([
           { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, borderRadius: sourceRadius, opacity: 0.92, offset: 0 },
           { transform: 'translate(0, 0) scale(1)', borderRadius: targetRadius, opacity: 1, offset: 1 },
-        ], { duration: 420, easing: 'cubic-bezier(.22,.78,.25,1)', fill: 'both' })
+        ], { duration: 420, easing: DETAIL_EASE, fill: 'both' })
         animation.onfinish = () => { animation.cancel(); target.style.transform = '' }
       })
+    }
+
+    /**
+     * 关闭详情：反向 FLIP —— 封面缩小飞回主播放栏封面，整体同时淡出。
+     * 找不到源封面或用户要求减少动效时，退回原本的整体淡出。
+     */
+    const handleDetailBeforeLeave = element => {
+      cancelMotion()
+      if (motionReduced()) return
+      const root = element ?? containerRef.value
+      const target = root?.querySelector('.artwork')
+      const source = document.querySelector('#player [data-player-artwork] img')
+      const sourceRect = source?.getBoundingClientRect()
+      const rect = target?.getBoundingClientRect()
+      if (!target || !sourceRect?.width || !rect?.width || typeof target.animate !== 'function') return
+      // 若入场 FLIP 还在跑，先取消，避免两段 transform 互相覆盖
+      if (typeof target.getAnimations === 'function') {
+        for (const animation of target.getAnimations()) {
+          try { animation.cancel() } catch {}
+        }
+      }
+      const dx = sourceRect.left + sourceRect.width / 2 - rect.left - rect.width / 2
+      const dy = sourceRect.top + sourceRect.height / 2 - rect.top - rect.height / 2
+      const scale = Math.max(0.12, Math.min(1, sourceRect.width / rect.width))
+      playMotion(target, [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.35 },
+      ], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }, true)
     }
 
     const handleAfterEnter = () => {
@@ -325,6 +450,7 @@ export default {
     }
 
     const handleAfterLeave = () => {
+      cancelMotion()
       setShowPlayLrcSelectContentLrc(false)
       hideComment(false)
       visibled.value = false
@@ -351,6 +477,7 @@ export default {
       soundFieldSize,
       artworkCoverRatio,
       artworkRef,
+      containerRef,
       playMusicInfo,
       isShowPlayerDetail,
       isShowPlayComment,
@@ -362,6 +489,7 @@ export default {
       hideComment,
       handleAfterEnter,
       handleDetailBeforeEnter,
+      handleDetailBeforeLeave,
       handleAfterLeave,
       visibled,
       isFullscreen,
@@ -390,7 +518,8 @@ export default {
   animation: detail-slide-in 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 .detail-slide-leave-active {
-  animation: detail-slide-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  // 稍长于 220ms：给封面反向飞回留出完整时间轴
+  animation: detail-slide-out 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
   pointer-events: none;
 }
 @keyframes detail-slide-in {
@@ -577,6 +706,8 @@ export default {
   box-shadow: 0 18px 50px rgb(0 0 0 / .35);
   isolation: isolate;
   z-index: 1;
+  // 方形/圆形切换时圆角平滑形变，避免硬切
+  transition: border-radius 320ms cubic-bezier(.22,.78,.25,1);
 }
 .img {
   width: 100%;
@@ -655,12 +786,14 @@ export default {
 
 .artworkSquare {
   border-radius: clamp(12px, 1.8vw, 22px);
-  .img { animation: none; }
+  // 旋转动画保留但由 animation-play-state 暂停：直接移除会让封面角度瞬间跳回 0°
 }
 @media (prefers-reduced-motion: reduce) {
   .img, .coverTransition { animation: none; }
+  .artwork { transition: none; }
 }
 :global(.disableAnimation) .img { animation: none; }
+:global(.disableAnimation) .artwork { transition: none; }
 @media (max-height: 620px) {
   .left { padding-top: 8px; padding-bottom: 8px; }
   .artworkStage { padding: 10px 0; }
