@@ -50,7 +50,7 @@ transition(
 <script>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from '@common/utils/vueTools'
-import { measureLayoutRects, planLayoutFlip, createFlipRunner } from './layoutFlip'
+import { createLayoutTransition } from './layoutFlip'
 import { createArtworkRotation } from './artworkRotation'
 import { isFullscreen } from '@renderer/store'
 import {
@@ -266,36 +266,12 @@ export default {
     }
 
     /**
-     * 常规 / 两栏布局切换：translate-only FLIP。
-     * 切换前由 watch(flush:'pre') 记录 First 矩形，DOM 更新后测 Last，
-     * 反算位移并一次性平滑滑行到新位置；尺寸由 CSS grid 直接切换，不做
-     * scale 形变，配合 easeInOutSine 缓动，观感是平滑滑行而非弹跳。
+     * 常规 / 两栏布局切换：View Transitions 纯 opacity 交叉溶解。
+     * 无位移、无 scale —— 像水一样渐渐流动过去，绝对无跳动/弹跳/撞墙感。
+     * cancelLayoutFlip 保留旧名，供入场/离场/卸载等调用点复用。
      */
-    const layoutFlip = createFlipRunner()
-    let layoutFirstRects = null
-    const cancelLayoutFlip = () => { layoutFlip.cancel() }
-    const playLayoutFlip = () => {
-      const first = layoutFirstRects
-      layoutFirstRects = null
-      if (!first?.size || motionReduced()) return
-      const root = containerRef.value
-      if (!root) return
-      // 快速连续切换：先取消上一批，避免叠加抖动
-      cancelLayoutFlip()
-      const last = measureLayoutRects(root)
-      const plans = planLayoutFlip(first, last)
-      if (!plans.length) return
-      // 若入场 FLIP 仍在跑，先取消相关元素上的动画，避免两段 transform 覆盖
-      if (typeof root.querySelectorAll === 'function') {
-        for (const element of first.keys()) {
-          if (typeof element?.getAnimations !== 'function') continue
-          for (const animation of element.getAnimations()) {
-            try { animation.cancel() } catch {}
-          }
-        }
-      }
-      layoutFlip.play(plans)
-    }
+    const layoutTransition = createLayoutTransition()
+    const cancelLayoutFlip = () => { layoutTransition.skip() }
 
     /**
      * 方形 / 圆形封面切换：
@@ -336,13 +312,30 @@ export default {
       }
       void nextTick(updateArtworkSize)
     }, { flush: 'post', immediate: true })
+    // 封面 img 每次重新挂载（详情页重新打开）都要同步旋转状态：
+    // 方形模式必须立即正立锁定，否则 CSS 默认旋转动画会让方形封面转起来。
+    watch(artworkImgRef, img => {
+      if (!img) return
+      if (isSquareArtwork.value) {
+        img.style.animation = 'none'
+        img.style.transform = 'rotate(0deg)'
+        img.style.animationPlayState = ''
+      } else {
+        img.style.animation = ''
+        img.style.transform = ''
+        img.style.animationPlayState = isPlay.value ? '' : 'paused'
+      }
+    }, { flush: 'post', immediate: true })
     watch(() => appSetting['playDetail.layout'], () => {
-      // flush:'pre' 时 DOM 尚未更新，先测量 First
-      layoutFirstRects = motionReduced() ? null : measureLayoutRects(containerRef.value)
-      void nextTick(() => {
+      // reduced-motion：直接切换，无动画。正常情况：用 View Transition 拍新旧快照做
+      // 纯 opacity 交叉溶解；callback 内 await nextTick() 确保 Vue 已应用新布局再拍新快照。
+      if (motionReduced()) {
+        void nextTick(updateArtworkSize)
+        return
+      }
+      void layoutTransition.play(async() => {
+        await nextTick()
         updateArtworkSize()
-        // grid / display:contents 的最终尺寸需等一帧才稳定
-        requestAnimationFrame(playLayoutFlip)
       })
     }, { flush: 'pre' })
     onMounted(() => {
@@ -355,6 +348,7 @@ export default {
       artworkResizeObserver = null
       cancelMotion()
       cancelLayoutFlip()
+      layoutTransition.dispose()
       artworkRotation.dispose()
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio
@@ -419,7 +413,6 @@ export default {
 
     const handleDetailBeforeEnter = element => {
       cancelLayoutFlip()
-      layoutFirstRects = null
       const source = document.querySelector('#player [data-player-artwork] img')
       const sourceRect = source?.getBoundingClientRect()
       const sourceRadius = source ? getComputedStyle(source).borderRadius : '10px'
@@ -486,7 +479,6 @@ export default {
     const handleAfterLeave = () => {
       cancelMotion()
       cancelLayoutFlip()
-      layoutFirstRects = null
       setShowPlayLrcSelectContentLrc(false)
       hideComment(false)
       visibled.value = false
@@ -550,22 +542,24 @@ export default {
   transition: --detail-pal-1 .36s ease-out, --detail-pal-2 .36s ease-out, --detail-pal-3 .36s ease-out;
 }
 
-// Luminous Harmonic: 详情页进出过渡 — 入场 360ms 上滑淡入 (Pure-music 播放页同款), 出场 220ms
+// Luminous Harmonic: 详情页进出过渡 — 参考 Pure Music 桌面端：整页从播放栏封面
+// 附近轻柔升起并微微放大展开，收起时回落到播放栏方向。封面 FLIP 叠加其上。
 .detail-slide-enter-active {
-  animation: detail-slide-in 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: detail-slide-in 440ms cubic-bezier(.22,1,.36,1) both;
+  transform-origin: 50% 88%;
 }
 .detail-slide-leave-active {
-  // 稍长于 220ms：给封面反向飞回留出完整时间轴
-  animation: detail-slide-out 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: detail-slide-out 320ms cubic-bezier(.4,0,.2,1) both;
+  transform-origin: 50% 88%;
   pointer-events: none;
 }
 @keyframes detail-slide-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translateY(26px) scale(.965); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes detail-slide-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(22px) scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) {
   .detail-slide-enter-active,

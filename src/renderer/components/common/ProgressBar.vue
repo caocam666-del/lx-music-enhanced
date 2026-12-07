@@ -409,8 +409,11 @@ export default {
   transform: translateX(-50%);
   padding: 2px 8px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--color-primary, #4a8eff) 88%, black);
-  color: var(--color-primary-font, #fff);
+  // 与播放栏进度条同色源：--wave-progress-color 在 #player、详情页进度条均
+  // 由 --player-accent / --detail-accent-bright 派生（跟随主题或封面取色），
+  // 文字色用 --detail-on-accent 保证在任意强调色上都清晰。
+  background: color-mix(in srgb, var(--wave-progress-color, var(--color-primary, #4a8eff)) 88%, black);
+  color: var(--detail-on-accent, var(--color-primary-font, #fff));
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
