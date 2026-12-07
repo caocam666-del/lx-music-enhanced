@@ -12,14 +12,24 @@ dd
           | {{ item.name }}
           span(v-if="item.desc" :class="$style.desc") {{ item.desc }}
           span(v-if="item.statusLabel" :class="$style.status") {{ item.statusLabel }}
-    //- 自定义源：可多选，作为自动换源候选
+    //- 自定义源：主源单选（显示初始化状态）+ 换源候选多选
     template(v-if="customSources.length")
       h3#basic_source_custom {{ $t('setting__basic_source_custom') }}
       .p(:class="$style.tip") {{ $t('setting__basic_source_custom_tip') }}
       .gap-top(v-for="item in customSources" :key="item.id")
+        //- 主源单选：点击即启用，显示初始化成功/失败/中
+        base-checkbox(
+          :id="`setting_api_source_${item.id}`" :name="`setting_api_source`"
+          need :model-value="appSetting['common.apiSource']" :value="item.id"
+          :aria-label="item.label" @update:model-value="updateSetting({'common.apiSource': $event})")
+          span(:class="$style.sourceLabel")
+            | {{ item.name }}
+            span(v-if="item.desc" :class="$style.desc") {{ item.desc }}
+            span(v-if="item.statusLabel" :class="$style.status") {{ item.statusLabel }}
+        //- 换源候选勾选
         base-checkbox(
           :id="`setting_enabled_api_source_${item.id}`"
-          :model-value="isSourceEnabled(item.id)" :label="item.name"
+          :model-value="isSourceEnabled(item.id)" :label="$t('setting__basic_source_candidate')"
           @update:model-value="toggleSource(item.id, $event)")
     .p.gap-top
       base-btn.btn(min @click="isShowUserApiModal = true") {{ $t('setting__basic_source_user_api_btn') }}

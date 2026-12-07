@@ -982,5 +982,9 @@
   "setting__wallpaper_scrim": "壁纸压暗",
   "setting__play_detail_translation_font": "歌词翻译字号",
   "setting__play_detail_translation_font_tip": "单独调整翻译/罗马音行的字号，不影响主歌词。",
-  "user_api_import__summary": "导入完成：成功 {success} 个，失败 {failed} 个"
+  "user_api_import__summary": "导入完成：成功 {success} 个，失败 {failed} 个",
+  "setting__basic_source_candidate": "参与自动换源",
+  "user_api__btn_check_all": "一键检测所有源",
+  "user_api__check_result": "检测结果：成功 {success} 个，失败 {failed} 个",
+  "user_api__checking": "正在检测 {current}/{total}：{name}"
 }

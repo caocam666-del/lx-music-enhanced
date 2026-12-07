@@ -248,6 +248,9 @@ export const onShowUserApiUpdateAlert = (listener: LX.IpcRendererEventListenerPa
 export const setAllowShowUserApiUpdateAlert = async(id: string, enable: boolean): Promise<void> => {
   return rendererInvoke(WIN_MAIN_RENDERER_EVENT_NAME.user_api_set_allow_update_alert, { id, enable })
 }
+export const getUserApiStatus = async() => {
+  return rendererInvoke<LX.UserApi.UserApiStatus>(WIN_MAIN_RENDERER_EVENT_NAME.get_user_api_status)
+}
 export const onUserApiStatus = (listener: LX.IpcRendererEventListenerParams<LX.UserApi.UserApiStatus>): RemoveListener => {
   rendererOn(WIN_MAIN_RENDERER_EVENT_NAME.user_api_status, listener)
   return () => {

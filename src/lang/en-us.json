@@ -982,5 +982,9 @@
   "setting__wallpaper_scrim": "Wallpaper dimming",
   "setting__play_detail_translation_font": "Translation font size",
   "setting__play_detail_translation_font_tip": "Adjust translation/romanization lines only, without changing the main lyrics.",
-  "user_api_import__summary": "Import finished: {success} succeeded, {failed} failed"
+  "user_api_import__summary": "Import finished: {success} succeeded, {failed} failed",
+  "setting__basic_source_candidate": "Include in auto source switching",
+  "user_api__btn_check_all": "Check all sources",
+  "user_api__check_result": "Result: {success} succeeded, {failed} failed",
+  "user_api__checking": "Checking {current}/{total}: {name}"
 }

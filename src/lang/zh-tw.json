@@ -979,5 +979,9 @@
   "setting__wallpaper_scrim": "桌布壓暗",
   "setting__play_detail_translation_font": "歌詞翻譯字級",
   "setting__play_detail_translation_font_tip": "單獨調整翻譯／羅馬音行的字級，不影響主歌詞。",
-  "user_api_import__summary": "匯入完成：成功 {success} 個，失敗 {failed} 個"
+  "user_api_import__summary": "匯入完成：成功 {success} 個，失敗 {failed} 個",
+  "setting__basic_source_candidate": "參與自動換源",
+  "user_api__btn_check_all": "一鍵檢測所有來源",
+  "user_api__check_result": "檢測結果：成功 {success} 個，失敗 {failed} 個",
+  "user_api__checking": "正在檢測 {current}/{total}：{name}"
 }
