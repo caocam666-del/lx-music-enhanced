@@ -12,25 +12,40 @@ dd
           | {{ item.name }}
           span(v-if="item.desc" :class="$style.desc") {{ item.desc }}
           span(v-if="item.statusLabel" :class="$style.status") {{ item.statusLabel }}
-    //- 自定义源：主源单选（显示初始化状态）+ 换源候选多选
+    //- 自定义源：卡片式列表，左侧信息、右侧操作，互不重叠
     template(v-if="customSources.length")
       h3#basic_source_custom {{ $t('setting__basic_source_custom') }}
       .p(:class="$style.tip") {{ $t('setting__basic_source_custom_tip') }}
-      .gap-top(v-for="item in customSources" :key="item.id")
-        //- 主源单选：点击即启用，显示初始化成功/失败/中
-        base-checkbox(
-          :id="`setting_api_source_${item.id}`" :name="`setting_api_source`"
-          need :model-value="appSetting['common.apiSource']" :value="item.id"
-          :aria-label="item.label" @update:model-value="updateSetting({'common.apiSource': $event})")
-          span(:class="$style.sourceLabel")
-            | {{ item.name }}
-            span(v-if="item.desc" :class="$style.desc") {{ item.desc }}
-            span(v-if="item.statusLabel" :class="$style.status") {{ item.statusLabel }}
-        //- 换源候选勾选
-        base-checkbox(
-          :id="`setting_enabled_api_source_${item.id}`"
-          :model-value="isSourceEnabled(item.id)" :label="$t('setting__basic_source_candidate')"
-          @update:model-value="toggleSource(item.id, $event)")
+      div(:class="$style.sourceCards")
+        div(
+          v-for="item in customSources" :key="item.id"
+          :class="[$style.sourceCard, { [$style.sourceCardActive]: appSetting['common.apiSource'] == item.id }]"
+          :data-source-id="item.id"
+        )
+          div(:class="$style.sourceCardInfo")
+            div(:class="$style.sourceCardHead")
+              strong(:class="$style.sourceCardName" :title="item.name") {{ item.name }}
+              span(v-if="item.desc" :class="$style.versionBadge" :title="item.desc") {{ item.desc }}
+              span(
+                v-if="appSetting['common.apiSource'] == item.id"
+                :class="[$style.statusBadge, statusKind === 'success' ? $style.statusSuccess : statusKind === 'initing' ? $style.statusIniting : $style.statusFailed]"
+              ) {{ getApiStatus() }}
+            p(v-if="item.description || item.author" :class="$style.sourceCardDesc" :title="[item.author, item.description].filter(Boolean).join(' · ')") {{ [item.author, item.description].filter(Boolean).join(' · ') }}
+          div(:class="$style.sourceCardActions")
+            base-checkbox(
+              :id="`setting_api_source_${item.id}`" name="setting_api_source"
+              need :model-value="appSetting['common.apiSource']" :value="item.id"
+              :aria-label="`${item.name} · ${$t('setting__basic_source')}`"
+              @update:model-value="updateSetting({'common.apiSource': $event})")
+              span(:class="$style.radioLabel") {{ $t('setting__basic_source') }}
+            label(:class="$style.candidateToggle" :title="$t('setting__basic_source_candidate')")
+              input(
+                :id="`setting_enabled_api_source_${item.id}`" type="checkbox"
+                :checked="isSourceEnabled(item.id)"
+                :aria-label="`${item.name} · ${$t('setting__basic_source_candidate')}`"
+                @change="toggleSource(item.id, $event.target.checked)")
+              span(:class="$style.toggleTrack")
+              span(:class="$style.toggleCaption") {{ $t('setting__basic_source_candidate') }}
     .p.gap-top
       base-btn.btn(min @click="isShowUserApiModal = true") {{ $t('setting__basic_source_user_api_btn') }}
 dd
@@ -173,6 +188,12 @@ export default {
       else status = t('setting__basic_source_status_failed')
       return status
     }
+    // 状态徽标类型：与 getApiStatus() 的判断保持一致
+    const statusKind = computed(() => {
+      if (userApi.status) return 'success'
+      if (userApi.message == 'initing') return 'initing'
+      return 'failed'
+    })
     const apiSources = computed(() => {
       return [
         ...apiSourceInfo.map(api => ({
@@ -186,6 +207,8 @@ export default {
           name: api.name,
           label: `${api.name}${api.id == appSetting['common.apiSource'] ? `[${getApiStatus()}]` : ''}`,
           desc: [/^\d/.test(api.version) ? `v${api.version}` : api.version].filter(Boolean).join(', '),
+          description: api.description ?? '',
+          author: api.author ?? '',
           statusLabel: api.id == appSetting['common.apiSource'] ? `[${getApiStatus()}]` : '',
           status: api.status,
           message: api.message,
@@ -288,6 +311,7 @@ export default {
       appSetting,
       updateSetting,
       apiSources,
+      statusKind,
       builtinSources,
       customSources,
       isSourceEnabled,
@@ -358,21 +382,214 @@ export default {
   }
 }
 
-// Luminous Harmonic: 自定义源条目标签 (自 SettingBasic 平移)
-.sourceLabel {
-  flex: auto;
-  margin-left: 5px;
-  line-height: 1.5;
-  cursor: pointer;
+// ============ 自定义源卡片列表 ============
+.sourceCards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
 
-  .desc {
-    color: var(--color-500);
-    font-size: 12px;
-    margin-left: 5px;
+.sourceCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--ui-border, color-mix(in srgb, var(--color-font) 12%, transparent));
+  border-radius: 14px;
+  background: var(--ui-panel, color-mix(in srgb, var(--color-content-background) 84%, transparent));
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1), border-color 180ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  // 主源选中态的左侧色条
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: transparent;
+    transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  .status {
-    margin-left: 5px;
+  &:hover {
+    background: var(--ui-hover, color-mix(in srgb, var(--color-font) 6%, transparent));
+    border-color: color-mix(in srgb, var(--color-primary) 30%, var(--ui-border, transparent));
+  }
+}
+
+.sourceCardActive {
+  border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--ui-panel, transparent));
+
+  &::before {
+    background: var(--color-primary);
+  }
+}
+
+.sourceCardInfo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sourceCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sourceCardName {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versionBadge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-font) 8%, transparent);
+  color: var(--color-font-label);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusBadge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.statusSuccess {
+  color: color-mix(in srgb, #2e7d32 75%, var(--color-font));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.statusFailed {
+  color: color-mix(in srgb, #d32f2f 75%, var(--color-font));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.statusIniting {
+  color: var(--color-font-label);
+  background: color-mix(in srgb, var(--color-font) 8%, transparent);
+}
+
+.sourceCardDesc {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ui-muted, var(--color-font-label));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sourceCardActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.radioLabel {
+  font-size: 12px;
+  color: var(--color-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.candidateToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .toggleTrack {
+    flex: none;
+    position: relative;
+    width: 34px;
+    height: 19px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--color-font) 20%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-font) 14%, transparent);
+    box-sizing: border-box;
+    transition: background-color 180ms cubic-bezier(0.4, 0, 0.2, 1), border-color 180ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--color-font);
+      box-shadow: 0 1px 3px rgb(0 0 0 / .2);
+      transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1), background-color 180ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+
+  input:checked + .toggleTrack {
+    background: color-mix(in srgb, var(--color-primary) 65%, transparent);
+    border-color: var(--color-primary);
+
+    &::after {
+      transform: translateX(15px);
+      background: var(--color-primary-font, #fff);
+    }
+  }
+
+  input:focus-visible + .toggleTrack {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 45%, transparent);
+  }
+
+  .toggleCaption {
+    font-size: 12px;
+    color: var(--ui-muted, var(--color-font-label));
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .sourceCard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .sourceCardActions {
+    justify-content: flex-end;
   }
 }
 

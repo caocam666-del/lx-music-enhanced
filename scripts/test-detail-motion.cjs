@@ -96,7 +96,7 @@ assert.ok(/if \(!playing && energy < 0\.01\)/.test(circleSource), 'circle visual
 assert.ok(/animationPlayState: isSquareArtwork \|\| !isPlay \? 'paused' : 'running'/.test(detailSource), 'square mode freezes rotation instead of removing it')
 assert.ok(/transition: border-radius 320ms/.test(detailSource), 'cover radius morphs via transition')
 assert.ok(/playEntranceStagger/.test(detailSource), 'staggered entrance implemented')
-assert.ok(/playLayoutSwap/.test(detailSource), 'layout swap animation implemented')
+assert.ok(/planLayoutFlip|createFlipRunner|playLayoutFlip/.test(detailSource), 'layout swap FLIP animation implemented')
 assert.ok(/handleDetailBeforeLeave/.test(detailSource), 'reverse FLIP on leave implemented')
 
 console.log('PASS: detail motion — templates compile, SSR ok, decay monotonic ~' + run.elapsed.toFixed(2) + 's, all hooks present')

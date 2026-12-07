@@ -50,6 +50,7 @@ transition(
 <script>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from '@common/utils/vueTools'
+import { measureLayoutRects, planLayoutFlip, createFlipRunner } from './layoutFlip'
 import { isFullscreen } from '@renderer/store'
 import {
   isShowPlayerDetail,
@@ -262,21 +263,35 @@ export default {
       ], { duration: 340, delay: 130, easing: DETAIL_EASE, fill: 'backwards' })
     }
 
-    /** 常规 / 两栏布局切换：左右两栏轻微交叉淡入位移，不做整页重建。 */
-    const playLayoutSwap = () => {
-      if (motionReduced()) return
+    /**
+     * 常规 / 两栏布局切换：真正的 FLIP。
+     * 切换前由 watch(flush:'pre') 记录 First 矩形，DOM 更新后测 Last，
+     * 反算位移与缩放并一次性播放，让所有参与格局变化的元素同时形变、换位。
+     */
+    const layoutFlip = createFlipRunner()
+    let layoutFirstRects = null
+    const cancelLayoutFlip = () => { layoutFlip.cancel() }
+    const playLayoutFlip = () => {
+      const first = layoutFirstRects
+      layoutFirstRects = null
+      if (!first?.size || motionReduced()) return
       const root = containerRef.value
       if (!root) return
-      const left = root.querySelector('.main > .left')
-      const right = root.querySelector('[data-detail-pane]') ?? root.querySelector('.main > .right')
-      playMotion(left, [
-        { opacity: 0.6, transform: 'translateX(-12px)' },
-        { opacity: 1, transform: 'translateX(0)' },
-      ], { duration: 300, easing: DETAIL_EASE })
-      playMotion(right, [
-        { opacity: 0.6, transform: 'translateX(12px)' },
-        { opacity: 1, transform: 'translateX(0)' },
-      ], { duration: 300, delay: 20, easing: DETAIL_EASE })
+      // 快速连续切换：先取消上一批，避免叠加抖动
+      cancelLayoutFlip()
+      const last = measureLayoutRects(root)
+      const plans = planLayoutFlip(first, last)
+      if (!plans.length) return
+      // 若入场 FLIP 仍在跑，先取消相关元素上的动画，避免两段 transform 覆盖
+      if (typeof root.querySelectorAll === 'function') {
+        for (const element of first.keys()) {
+          if (typeof element?.getAnimations !== 'function') continue
+          for (const animation of element.getAnimations()) {
+            try { animation.cancel() } catch {}
+          }
+        }
+      }
+      layoutFlip.play(plans)
     }
 
     /** 方形 / 圆形封面切换：圆角由 CSS 过渡，这里补一次轻微缩放强调「形变」。 */
@@ -310,12 +325,14 @@ export default {
       void nextTick(updateArtworkSize)
     }, { flush: 'post', immediate: true })
     watch(() => appSetting['playDetail.layout'], () => {
+      // flush:'pre' 时 DOM 尚未更新，先测量 First
+      layoutFirstRects = motionReduced() ? null : measureLayoutRects(containerRef.value)
       void nextTick(() => {
         updateArtworkSize()
-        // 布局从 grid 改为 display:contents 后尺寸才最终确定，等一帧再测量与动画
-        requestAnimationFrame(playLayoutSwap)
+        // grid / display:contents 的最终尺寸需等一帧才稳定
+        requestAnimationFrame(playLayoutFlip)
       })
-    }, { flush: 'post' })
+    }, { flush: 'pre' })
     onMounted(() => {
       updateArtworkSize()
       window.addEventListener('resize', updateArtworkSize)
@@ -325,6 +342,7 @@ export default {
       artworkResizeObserver?.disconnect()
       artworkResizeObserver = null
       cancelMotion()
+      cancelLayoutFlip()
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio
     // Luminous Harmonic: 外扩从 40px 提到 72px — 频谱条长从 18px 增到 ~34px, 环形频谱肉眼可见
@@ -387,6 +405,8 @@ export default {
     }
 
     const handleDetailBeforeEnter = element => {
+      cancelLayoutFlip()
+      layoutFirstRects = null
       const source = document.querySelector('#player [data-player-artwork] img')
       const sourceRect = source?.getBoundingClientRect()
       const sourceRadius = source ? getComputedStyle(source).borderRadius : '10px'
@@ -420,6 +440,7 @@ export default {
      */
     const handleDetailBeforeLeave = element => {
       cancelMotion()
+      cancelLayoutFlip()
       if (motionReduced()) return
       const root = element ?? containerRef.value
       const target = root?.querySelector('.artwork')
@@ -451,6 +472,8 @@ export default {
 
     const handleAfterLeave = () => {
       cancelMotion()
+      cancelLayoutFlip()
+      layoutFirstRects = null
       setShowPlayLrcSelectContentLrc(false)
       hideComment(false)
       visibled.value = false
