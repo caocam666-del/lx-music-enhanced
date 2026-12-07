@@ -33,7 +33,21 @@ async function main() {
   tick(16)
   assert.equal(samples, 1)
   assert.ok(squareState.bars.value.every(bar => Number(bar.style.transform.match(/[\d.]+/)[0]) > 0), 'real analyser energy must lift columns')
-  playing.value = false; await nextTick(); assert.equal(frames.size, 0); assert.ok(squareState.bars.value.every(bar => bar.style.transform === 'scaleY(0)'))
+  // 暂停：不再瞬间归零，而是启动衰减帧，柱高逐渐回落
+  playing.value = false; await nextTick()
+  assert.equal(frames.size, 1, 'pause starts a decay frame instead of snapping to zero')
+  assert.ok(squareState.bars.value.every(bar => Number(bar.style.transform.match(/[\d.]+/)[0]) > 0), 'bars still visible immediately after pause')
+  let decayGuard = 0
+  let previous = Infinity
+  while (frames.size && decayGuard++ < 300) {
+    tick(16 + decayGuard * 16)
+    const current = Number(squareState.bars.value[0].style.transform.match(/[\d.]+/)[0])
+    assert.ok(current <= previous + 1e-6, 'decay must be monotonic')
+    previous = current
+  }
+  assert.equal(frames.size, 0, 'decay stops once settled')
+  assert.ok(decayGuard > 5, 'decay lasts several frames (natural fade, not instant)')
+  assert.ok(squareState.bars.value.every(bar => bar.style.transform === 'scaleY(0)'))
   playing.value = true; await nextTick(); assert.equal(frames.size, 1)
   doc.hidden = true; docEvents.get('visibilitychange')(); assert.equal(frames.size, 0)
   doc.hidden = false; media.matches = true; docEvents.get('visibilitychange')(); assert.equal(frames.size, 0); assert.ok(squareState.bars.value.every(bar => bar.style.transform === 'scaleY(0.08)'))

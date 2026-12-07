@@ -25,13 +25,13 @@ async function check(open, square) {
       musicInfo: { id: 'fixture', name: 'Regression song', singer: 'Artist', album: 'Album', pic: null },
       playMusicInfo: { musicInfo: null }, coverPalette: [], nextArtworkModeTitle: 'Switch cover',
       detailEnterActive: '', detailEnterFrom: '', detailLeaveActive: '', detailLeaveTo: '',
-      handleDetailBeforeEnter: noop, handleAfterEnter: noop, handleAfterLeave: noop,
+      handleDetailBeforeEnter: noop, handleDetailBeforeLeave: noop, handleAfterEnter: noop, handleAfterLeave: noop,
       handleContextMenu: noop, handleCoverLoad: noop, searchKeyword: noop,
       toggleArtworkMode: noop, hideComment: noop,
     }),
   })
   app.config.globalProperties.$t = key => key
-  for (const name of ['DetailFlowBackground', 'ControlBtnsLeftHeader', 'ControlBtnsRightHeader', 'common-audio-visualizer', 'LyricPlayer', 'detail-playlist', 'music-comment', 'play-bar']) {
+  for (const name of ['DetailFlowBackground', 'ControlBtnsLeftHeader', 'ControlBtnsRightHeader', 'common-audio-visualizer', 'LyricPlayer', 'detail-playlist', 'music-comment', 'play-bar', 'SquareArtworkVisualizer']) {
     app.component(name, { render: () => Vue.h('div', { 'data-regression-component': name }) })
   }
   const output = await renderToString(app)
