@@ -21,7 +21,7 @@
           :progress="progress"
           :handle-transition-end="handleTransitionEnd"
           :is-active-transition="isActiveTransition"
-          :wave="true"
+          :wave="appSetting['common.playBarWave'] !== false"
           :wave-wavelength="isSplitLayout ? 8.4 : 4.17"
           :wave-amplitude="isSplitLayout ? 1.8 : 2.4"
         />

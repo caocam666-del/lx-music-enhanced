@@ -1,16 +1,22 @@
 /**
  * 详情页布局切换的 FLIP 计算工具（纯函数，便于单测）。
  *
- * FLIP = First, Last, Invert, Play：
- *  1. 布局改变前测量元素位置尺寸（First）
+ * 采用 translate-only FLIP：
+ *  1. 布局改变前测量元素位置（First）
  *  2. 布局改变后测量（Last）
- *  3. 反算位移与缩放（Invert），让元素视觉上仍停留在 First
- *  4. 用 WAAPI 过渡回自然位置（Play）
+ *  3. 反算位移（Invert），让元素视觉上仍停留在 First
+ *  4. 用 WAAPI 平滑滑行回自然位置（Play）
+ *
+ * 尺寸变化直接由 CSS grid 完成，不参与 FLIP —— 这是为了彻底消除
+ * "弹跳"观感：旧实现用 scale 把封面从旧尺寸缩放到新尺寸再回弹，
+ * 配合前段极快的 easeOutQuint，看起来就像弹了一下。现在只做位移，
+ * 元素"滑"到新位置，尺寸切换在滑行中被自然吸收。
  */
 
-export const DETAIL_LAYOUT_EASE = 'cubic-bezier(.22,.78,.25,1)'
+/** easeInOutSine：对称 S 曲线，起点/终点斜率均为 0，起步收尾都缓、无过冲。 */
+export const DETAIL_LAYOUT_EASE = 'cubic-bezier(.37,0,.63,1)'
 
-/** 参与布局形变的区域。顺序稳定，便于测试与复现。 */
+/** 参与布局滑行的区域。顺序稳定，便于测试与复现。 */
 export const LAYOUT_FLIP_SELECTORS = [
   '.artworkStage',
   '.artwork',
@@ -53,48 +59,37 @@ export const measureLayoutRects = (root, selectors = LAYOUT_FLIP_SELECTORS) => {
 }
 
 /**
- * 反算 FLIP 位移与缩放。
- * 返回 null 表示位置尺寸几乎未变化，无需动画。
+ * 反算 FLIP 位移。
+ * 返回 null 表示位置几乎未变化，无需动画。
+ * sx/sy 仅为诊断/测试保留，不用于关键帧（translate-only）。
  */
 export const computeFlip = (first, last, epsilon = 0.5) => {
-  if (!first || !last || !last.width || !last.height) return null
+  if (!first || !last) return null
   const dx = first.left - last.left
   const dy = first.top - last.top
-  const sx = first.width / last.width
-  const sy = first.height / last.height
-  if (Math.abs(dx) < epsilon && Math.abs(dy) < epsilon &&
-      Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return null
+  const sx = last.width ? first.width / last.width : 1
+  const sy = last.height ? first.height / last.height : 1
+  // translate-only：是否动画只看位移；尺寸变化由 CSS 直接切换，不在这里表现。
+  if (Math.abs(dx) < epsilon && Math.abs(dy) < epsilon) return null
   return { dx, dy, sx, sy }
 }
 
 /**
- * 构造 WAAPI 关键帧。
- *
- * 取舍：
- *  - 封面/舞台（图片容器）用完整 scale（scaleWeight=1），缩放自然且无重排；
- *  - 文本容器（左栏、底栏、歌词栏、歌名）用受控缩放（默认 0.4），
- *    位置 FLIP 完整保留以体现「换位」，但削弱文字被拉伸的观感，
- *    避免 400ms 内文字明显变形。
+ * 构造 translate-only 关键帧：从旧位置平滑滑到自然位置，绝不 scale。
+ * 终点 transform 为 'none'，与自然态完全一致，配合 fill:'none' 结束时不会闪。
  */
-export const buildFlipKeyframes = (flip, { scaleWeight = 1, opacity = false } = {}) => {
-  const sx = 1 + (flip.sx - 1) * scaleWeight
-  const sy = 1 + (flip.sy - 1) * scaleWeight
+export const buildFlipKeyframes = (flip, { opacity = false } = {}) => {
   const from = {
     transformOrigin: 'top left',
-    transform: `translate(${flip.dx}px, ${flip.dy}px) scale(${sx}, ${sy})`,
+    transform: `translate(${flip.dx}px, ${flip.dy}px)`,
   }
   const to = { transformOrigin: 'top left', transform: 'none' }
   if (opacity) {
-    from.opacity = 0.86
+    // 极轻的浮现，避免大范围淡入淡出造成"闪一下"
+    from.opacity = 0.94
     to.opacity = 1
   }
   return [from, to]
-}
-
-/** 文本与操作容器只做位移（不缩放），只有封面/舞台做完整形变。 */
-export const flipScaleWeight = element => {
-  const className = typeof element?.className === 'string' ? element.className : ''
-  return /artwork/i.test(className) ? 1 : 0
 }
 
 /**
@@ -111,15 +106,12 @@ export const planLayoutFlip = (firstRects, lastRects, options = {}) => {
     plans.push({
       element,
       flip,
-      keyframes: buildFlipKeyframes(flip, {
-        scaleWeight: options.scaleWeight
-          ? options.scaleWeight(element, flip)
-          : flipScaleWeight(element),
-        opacity: options.opacity !== false,
-      }),
+      keyframes: buildFlipKeyframes(flip, { opacity: options.opacity === true }),
       options: {
-        duration: options.duration ?? 480,
-        easing: options.easing ?? 'cubic-bezier(.22,1,.36,1)',
+        duration: options.duration ?? 460,
+        easing: options.easing ?? DETAIL_LAYOUT_EASE,
+        // fill:'none'：终点 transform:none 与自然态一致，动画结束后无需保持任何值，
+        // 也不会残留 transform 干扰入场/离场动画；结束瞬间无跳变。
         fill: 'none',
       },
     })
@@ -146,6 +138,8 @@ export const createFlipRunner = () => {
         const release = () => {
           const index = animations.indexOf(animation)
           if (index > -1) animations.splice(index, 1)
+          // fill:'none' 下不 cancel：取消会把元素瞬间拉回，虽然终点已是自然态，
+          // 但保持不 cancel 可避免任何结束帧的抖动；动画对象结束后由 GC 回收。
         }
         animation.onfinish = release
         animation.oncancel = () => {

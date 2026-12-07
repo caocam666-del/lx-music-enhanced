@@ -986,5 +986,7 @@
   "setting__basic_source_candidate": "参与自动换源",
   "user_api__btn_check_all": "一键检测所有源",
   "user_api__check_result": "检测结果：成功 {success} 个，失败 {failed} 个",
-  "user_api__checking": "正在检测 {current}/{total}：{name}"
+  "user_api__checking": "正在检测 {current}/{total}：{name}",
+  "setting__play_detail_wave_progress": "详情页波浪进度条",
+  "setting__play_detail_wave_progress_tip": "关闭后详情页进度条恢复为直线。此开关与主播放栏共用，一处设置同时生效。"
 }

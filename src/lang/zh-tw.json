@@ -983,5 +983,7 @@
   "setting__basic_source_candidate": "參與自動換源",
   "user_api__btn_check_all": "一鍵檢測所有來源",
   "user_api__check_result": "檢測結果：成功 {success} 個，失敗 {failed} 個",
-  "user_api__checking": "正在檢測 {current}/{total}：{name}"
+  "user_api__checking": "正在檢測 {current}/{total}：{name}",
+  "setting__play_detail_wave_progress": "詳細頁波浪進度條",
+  "setting__play_detail_wave_progress_tip": "關閉後詳細頁進度條恢復為直線。此開關與主播放列共用，一處設定同時生效。"
 }

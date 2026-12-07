@@ -21,8 +21,8 @@ transition(
           .artwork(ref="artworkRef" :class="{ artworkSquare: isSquareArtwork }" class="coverTransition")
             img.img(
               v-if="musicInfo.pic"
+              ref="artworkImgRef"
               :src="musicInfo.pic"
-              :style="{ animationPlayState: isSquareArtwork || !isPlay ? 'paused' : 'running' }"
               @load="handleCoverLoad"
             )
             .emptyArtwork(v-else) LX
@@ -51,6 +51,7 @@ transition(
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from '@common/utils/vueTools'
 import { measureLayoutRects, planLayoutFlip, createFlipRunner } from './layoutFlip'
+import { createArtworkRotation } from './artworkRotation'
 import { isFullscreen } from '@renderer/store'
 import {
   isShowPlayerDetail,
@@ -203,6 +204,7 @@ export default {
 
     // Luminous Harmonic: 频谱跟随 .artwork 实际尺寸 — 用 ref 测 .artwork width, 让 .soundField = artwork + 40px
     const artworkRef = ref(null)
+    const artworkImgRef = ref(null)
     const containerRef = ref(null)
 
     /**
@@ -264,9 +266,10 @@ export default {
     }
 
     /**
-     * 常规 / 两栏布局切换：真正的 FLIP。
+     * 常规 / 两栏布局切换：translate-only FLIP。
      * 切换前由 watch(flush:'pre') 记录 First 矩形，DOM 更新后测 Last，
-     * 反算位移与缩放并一次性播放，让所有参与格局变化的元素同时形变、换位。
+     * 反算位移并一次性平滑滑行到新位置；尺寸由 CSS grid 直接切换，不做
+     * scale 形变，配合 easeInOutSine 缓动，观感是平滑滑行而非弹跳。
      */
     const layoutFlip = createFlipRunner()
     let layoutFirstRects = null
@@ -294,15 +297,24 @@ export default {
       layoutFlip.play(plans)
     }
 
-    /** 方形 / 圆形封面切换：圆角由 CSS 过渡，这里补一次轻微缩放强调「形变」。 */
+    /**
+     * 方形 / 圆形封面切换：
+     * 圆角由 CSS 过渡；旋转由 artworkRotation 控制 —— 方形时平滑转回 0° 正立，
+     * 避免冻结在倾斜角度被裁切；圆形时恢复黑胶旋转。
+     */
+    const artworkRotation = createArtworkRotation()
+    const getArtworkImg = () => artworkImgRef.value ?? artworkRef.value?.querySelector?.('img') ?? null
     const playArtworkMorph = () => {
-      if (motionReduced()) return
-      playMotion(artworkRef.value, [
-        { transform: 'scale(.97)' },
-        { transform: 'scale(1)' },
-      ], { duration: 320, easing: DETAIL_EASE })
+      artworkRotation.sync(getArtworkImg(), isSquareArtwork.value, motionReduced(), isPlay.value)
     }
-    watch(isSquareArtwork, playArtworkMorph, { flush: 'post' })
+    watch(isSquareArtwork, () => { void nextTick(playArtworkMorph) }, { flush: 'post' })
+    // 圆形模式下播放/暂停控制黑胶旋转；方形模式保持正立
+    watch(isPlay, () => {
+      if (!isSquareArtwork.value) {
+        const img = getArtworkImg()
+        if (img) img.style.animationPlayState = isPlay.value ? '' : 'paused'
+      }
+    })
     const artworkSize = ref(320)
     const updateArtworkSize = () => {
       if (artworkRef.value) {
@@ -343,6 +355,7 @@ export default {
       artworkResizeObserver = null
       cancelMotion()
       cancelLayoutFlip()
+      artworkRotation.dispose()
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio
     // Luminous Harmonic: 外扩从 40px 提到 72px — 频谱条长从 18px 增到 ~34px, 环形频谱肉眼可见
@@ -500,6 +513,7 @@ export default {
       soundFieldSize,
       artworkCoverRatio,
       artworkRef,
+      artworkImgRef,
       containerRef,
       playMusicInfo,
       isShowPlayerDetail,

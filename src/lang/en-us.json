@@ -986,5 +986,7 @@
   "setting__basic_source_candidate": "Include in auto source switching",
   "user_api__btn_check_all": "Check all sources",
   "user_api__check_result": "Result: {success} succeeded, {failed} failed",
-  "user_api__checking": "Checking {current}/{total}: {name}"
+  "user_api__checking": "Checking {current}/{total}: {name}",
+  "setting__play_detail_wave_progress": "Waveform progress bar",
+  "setting__play_detail_wave_progress_tip": "Turn off to restore a straight progress bar in the detail view. Shared with the main play bar."
 }
