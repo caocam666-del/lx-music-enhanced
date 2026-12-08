@@ -667,11 +667,15 @@ declare global {
       'list.actionButtonsVisible': boolean
       /** Allow title/artist/album lookups when a local track has no embedded art. */
       'common.playBarColorSource': 'theme' | 'cover'
+      /** 一次性迁移标记：旧版播放栏默认跟随主题色，已改为跟随封面 */
+      'common.playBarCoverMigrated': boolean
       'common.globalCoverColor': 'off' | 'soft' | 'strong'
       /** 自定义壁纸压暗强度 0-80，用于保证任意主题下文字清晰 */
       'common.wallpaperScrim': number
       /** 歌词翻译/罗马音行字号百分比 */
       'playDetail.translationFontScale': number
+      /** 详情页进度条是否使用波浪样式；关闭则用直线（不影响主播放栏） */
+      'playDetail.waveProgress': boolean
       'playDetail.layout': 'standard' | 'split'
       'playDetail.windowControls': 'always' | 'auto'
       'list.localCoverOnline': boolean

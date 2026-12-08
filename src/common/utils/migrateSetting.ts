@@ -142,6 +142,12 @@ export default (setting: any): Partial<LX.AppSetting> => {
     setting.version = '2.1.0'
   }
 
+  // 一次性迁移：播放栏配色旧默认是「跟随主题」，与详情页（跟随封面）不一致。
+  // 用户反馈播放栏/歌词取色与封面氛围不搭，故统一改为跟随封面。
+  if (!setting['common.playBarCoverMigrated']) {
+    if (setting['common.playBarColorSource'] === 'theme') setting['common.playBarColorSource'] = 'cover'
+    setting['common.playBarCoverMigrated'] = true
+  }
 
   return setting
 }

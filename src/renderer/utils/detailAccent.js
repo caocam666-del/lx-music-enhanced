@@ -176,7 +176,13 @@ export const computeDetailAccent = ({ coverAccent, backgroundMode, uiAccent } = 
     const targetL = allowDarken
       ? (l >= bgL ? Math.min(0.9, Math.max(0.66, bgL + 0.28)) : Math.max(0.1, Math.min(0.64, bgL - 0.28)))
       : Math.min(0.9, Math.max(0.66, bgL + 0.28))
-    const s2 = targetL >= l ? Math.min(1, Math.max(s, 0.18) * 1.15) : Math.max(0, s * 0.9)
+    // 关键：接近中性的色（灰白封面）绝不能被强行加饱和 —— 否则会把无色封面
+    // "制造"出明显色调（用户反馈：封面没有紫色却取成紫色）。
+    // 只有本来就带颜色的 accent 才做轻度饱和提升，保证与背景拉开距离。
+    const isNeutral = s < 0.10
+    const s2 = targetL >= l
+      ? (isNeutral ? s : Math.min(1, Math.max(s, 0.18) * 1.15))
+      : Math.max(0, s * 0.9)
     return hslToRgb(h, s2, targetL)
   }
 

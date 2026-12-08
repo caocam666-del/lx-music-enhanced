@@ -188,9 +188,9 @@ const luminanceOf = ([r, g, b]) => (r * 299 + g * 587 + b * 114) / 1000
  */
 const deriveNeutralAccent = (primary) => {
   const [h, s, l] = rgbToHsl(primary.rgb[0], primary.rgb[1], primary.rgb[2])
-  // 主色本身已有微弱色相时保留它，只把饱和度压到很低（氛围色），
-  // 亮度提到中高区保证后续可读处理不会把它压成纯白或纯黑。
-  const neutralS = Math.min(s, 0.16)
+  // 主色本身几乎是灰（s 很小）时，色相只是噪点带来的随机值 —— 直接用纯中性灰，
+  // 避免把随机噪点色相当成"封面色调"（用户反馈的紫色就是这么来的）。
+  const neutralS = s < 0.12 ? 0 : Math.min(s, 0.14)
   const neutralL = Math.min(0.82, Math.max(0.5, l))
   return hslToRgb(h, neutralS, neutralL)
 }

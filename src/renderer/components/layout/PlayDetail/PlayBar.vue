@@ -21,7 +21,7 @@
           :progress="progress"
           :handle-transition-end="handleTransitionEnd"
           :is-active-transition="isActiveTransition"
-          :wave="appSetting['common.playBarWave'] !== false"
+          :wave="appSetting['playDetail.waveProgress'] !== false"
           :wave-wavelength="isSplitLayout ? 8.4 : 4.17"
           :wave-amplitude="isSplitLayout ? 1.8 : 2.4"
         />
@@ -127,7 +127,10 @@ const {
   align-items: center;
 }
 
-.progress { height: 100%; }
+// 注意：不要给进度条内层设 height:100% —— 它的父级是 auto 高度，
+// 百分比高度会解析成 0，导致关闭波浪后进度条整条消失（实测 wrap 高度 0px）。
+// 这里只保留样式挂钩，高度交给 ProgressBar 内部（波浪 24px / 直线 4px）。
+.progress { min-width: 0; }
 
 // Luminous Harmonic: 「歌曲链接获取中」等状态提示 — 浮在进度条尾端上方,
 // 不再是纯文本：可点击展开播放诊断（试过哪些音源、各自结果与耗时）

@@ -273,14 +273,20 @@ export default {
   overflow: hidden;
   transition: @transition-normal;
   transition-property: background-color, height, box-shadow;
-  background-color: var(--color-slider-track, var(--color-primary-light-100-alpha-800));
+  // 直线模式轨道：优先用主题轨道色，缺失时用前景色低透明度，避免完全看不见
+  background-color: var(--color-slider-track, color-mix(in srgb, var(--detail-font-bright, #fff) 24%, transparent));
   position: relative;
   border-radius: 40px;
+  flex: none;
 }
 .progressWrap {
   position: relative;
   width: 100%;
   min-width: 0;
+  // 直线模式（4px）与波浪模式（24px）都垂直居中。
+  // 不设 height:100% —— 父级若是 auto 高度会塌陷成 0（曾导致关闭波浪后进度条消失）。
+  display: flex;
+  align-items: center;
 }
 *:has(> .progressMask:hover) > .progress,
 *:has(> .progressMask:active) > .progress {

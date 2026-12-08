@@ -13,9 +13,9 @@ dd
   .gap-top
     h3#play_detail_wave_progress {{ $t('setting__play_detail_wave_progress') }}
     div
-      base-checkbox.gap-left(id="setting_play_detail_wave_on" name="setting_play_detail_wave" :model-value="appSetting['common.playBarWave'] !== false" need value="on" :label="$t('setting__basic_playbar_wave_on')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
-      base-checkbox.gap-left(id="setting_play_detail_wave_off" name="setting_play_detail_wave" :model-value="appSetting['common.playBarWave'] !== false" need value="off" :label="$t('setting__basic_playbar_wave_off')" @update:model-value="updateSetting({'common.playBarWave': $event == 'on'})")
-      common-setting-reset-btn(setting-key="common.playBarWave" :label="$t('setting__play_detail_wave_progress')" :modified="appSetting['common.playBarWave'] !== false")
+      base-checkbox.gap-left(id="setting_play_detail_wave_on" name="setting_play_detail_wave" :model-value="appSetting['playDetail.waveProgress'] !== false ? 'on' : 'off'" need value="on" :label="$t('setting__basic_playbar_wave_on')" @update:model-value="updateSetting({'playDetail.waveProgress': $event == 'on'})")
+      base-checkbox.gap-left(id="setting_play_detail_wave_off" name="setting_play_detail_wave" :model-value="appSetting['playDetail.waveProgress'] !== false ? 'on' : 'off'" need value="off" :label="$t('setting__basic_playbar_wave_off')" @update:model-value="updateSetting({'playDetail.waveProgress': $event == 'on'})")
+      common-setting-reset-btn(setting-key="playDetail.waveProgress" :label="$t('setting__play_detail_wave_progress')" :modified="appSetting['playDetail.waveProgress'] === false")
       p.p {{ $t('setting__play_detail_wave_progress_tip') }}
   .gap-top
     base-checkbox(id="setting_play_detail_font_zoom_enable" :model-value="appSetting['playDetail.isZoomActiveLrc']" :label="$t('setting__play_detail_font_zoom')" @update:model-value="updateSetting({'playDetail.isZoomActiveLrc': $event})")
