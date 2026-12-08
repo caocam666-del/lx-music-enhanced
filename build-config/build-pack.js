@@ -67,6 +67,8 @@ const options = {
       provider: 'github',
       owner: 'caocam666-del',
       repo: 'lx-music-enhanced',
+      // 直接生成正式 Release（默认 draft 需要手动点发布，自动更新会拿不到）
+      releaseType: 'release',
     },
   ],
 }
@@ -87,6 +89,16 @@ const winOptions = {
     // differentialPackage: true,
     license: './licenses/license.rtf',
     shortcutName: 'LX Music',
+    // Luminous Harmonic: 安装/卸载向导界面 —— 与播放器深色主题一致
+    installerIcon: './resources/icons/icon.ico',
+    uninstallerIcon: './resources/icons/icon.ico',
+    installerHeaderIcon: './resources/icons/icon.ico',
+    installerHeader: './resources/installerHeader.bmp',
+    installerSidebar: './resources/installerSidebar.bmp',
+    uninstallerSidebar: './resources/uninstallerSidebar.bmp',
+    deleteAppDataOnUninstall: false,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
   },
 }
 /**

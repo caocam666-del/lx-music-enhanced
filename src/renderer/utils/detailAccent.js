@@ -132,6 +132,32 @@ export const computeControlColor = ({ accent, cardBackground, minRatio = 4.5 } =
 }
 
 /**
+ * 从「流光背景」所用的调色板里挑选强调色。
+ *
+ * 流光背景由 coverPalette 的 palette 驱动；播放栏/歌词若另用一个单色 accent，
+ * 就会出现「控件颜色和背景流光毫无关系」的问题（用户反馈）。
+ * 这里直接从同一套 palette 里选彩度最高的一色，并按流光同款规则提亮，
+ * 保证控件与背景同源、色相相近，且足够鲜明。
+ *
+ * @param {string[]} palette 形如 ["102, 126, 255", ...]
+ * @returns {number[] | null}
+ */
+export const pickFlowAccent = (palette) => {
+  if (!Array.isArray(palette) || !palette.length) return null
+  const colors = palette.map(parseRgbTriple).filter(Boolean)
+  if (!colors.length) return null
+  let best = colors[0]
+  let bestScore = -1
+  for (const color of colors) {
+    const [, s, l] = rgbToHsl(color[0], color[1], color[2])
+    // 饱和度优先、亮度次之：既要鲜明显眼，也要避免挑到近黑/近白
+    const score = s * (0.45 + Math.min(l, 0.75)) + Math.min(l, 0.6) * 0.15
+    if (score > bestScore) { bestScore = score; best = color }
+  }
+  return best
+}
+
+/**
  * 计算详情页那套强调色（只算「功能组件颜色」— accent-bright）。
  *
  * 其余变量（font-bright / font-shadow / lyric-shadow / scrim-opacity）在主题模式下
@@ -140,12 +166,13 @@ export const computeControlColor = ({ accent, cardBackground, minRatio = 4.5 } =
  *
  * @param {object} opts
  * @param {string} opts.coverAccent  封面主色，形如 "102, 126, 255"
+ * @param {string[]} [opts.palette]  流光背景使用的调色板；提供时优先据此取色
  * @param {string} opts.backgroundMode  playDetail.backgroundMode（'theme' | 'cover'）
  * @param {string} opts.uiAccent  playDetail.uiAccent（'cover' | "rgb(..)" 形式）
  * @returns {{accentBright: string, onAccent: string|null, accentColor: string|null, luminance: number}}
  *   accentColor 为 null 表示调用方应移除 --detail-accent-color（改用主题色变量）
  */
-export const computeDetailAccent = ({ coverAccent, backgroundMode, uiAccent } = {}) => {
+export const computeDetailAccent = ({ coverAccent, palette, backgroundMode, uiAccent } = {}) => {
   const uiAccentMode = uiAccent || 'cover'
   // 主题配色模式 + 未自定义色：维持原有行为，主题色轻混白
   if (uiAccentMode === 'cover' && backgroundMode === 'theme') {
@@ -157,7 +184,9 @@ export const computeDetailAccent = ({ coverAccent, backgroundMode, uiAccent } = 
     }
   }
 
-  const parts = parseRgbTriple(coverAccent)
+  // 封面取色模式：优先用流光背景同一套调色板里的鲜艳色，保证控件与背景同源
+  const flowAccent = uiAccentMode === 'cover' ? pickFlowAccent(palette) : null
+  const parts = flowAccent ?? parseRgbTriple(coverAccent)
   if (!parts) {
     return { accentBright: 'var(--color-primary)', onAccent: null, accentColor: null, luminance: 0 }
   }
@@ -169,7 +198,7 @@ export const computeDetailAccent = ({ coverAccent, backgroundMode, uiAccent } = 
 
   // 亮度归入可读区间: 保持色相/饱和, L → clamp(bgL + 0.28, 0.66, 0.90);
   // 低饱和 (灰白系) 颜色同时补一点饱和 (×1.15) 避免和灰色背景融在一起
-  const readableAccent = (rgb, allowDarken = false) => {
+  const readableAccent = (rgb, allowDarken = false, vivid = false) => {
     const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2])
     // 封面取色永远向亮调整; 用户主动选择的颜色按"改动最小"的方向调整
     // (亮色微提亮 / 暗色微压暗), 乌漆麻黑这类深色在亮背景下可保持深色
@@ -180,16 +209,23 @@ export const computeDetailAccent = ({ coverAccent, backgroundMode, uiAccent } = 
     // "制造"出明显色调（用户反馈：封面没有紫色却取成紫色）。
     // 只有本来就带颜色的 accent 才做轻度饱和提升，保证与背景拉开距离。
     const isNeutral = s < 0.10
-    const s2 = targetL >= l
-      ? (isNeutral ? s : Math.min(1, Math.max(s, 0.18) * 1.15))
-      : Math.max(0, s * 0.9)
+    let s2
+    if (targetL >= l) {
+      if (isNeutral) s2 = s
+      else if (vivid) {
+        // 取自流光背景的鲜艳色：明显提高饱和度，让控件与歌词有足够强对比，
+        // 与背景同色相但更醒目（用户要求"用流光背景的强对比色"）。
+        s2 = Math.min(1, Math.max(s * 1.35, 0.52))
+      } else s2 = Math.min(1, Math.max(s, 0.18) * 1.15)
+    } else s2 = Math.max(0, s * 0.9)
     return hslToRgb(h, s2, targetL)
   }
 
   const uiBase = uiAccentMode !== 'cover'
     ? (parseRgbTriple(uiAccentMode) || parts)
     : parts
-  const finalRgb = readableAccent(uiBase, uiAccentMode !== 'cover')
+  // flowAccent 存在说明颜色来自流光调色板 → 使用高饱和策略
+  const finalRgb = readableAccent(uiBase, uiAccentMode !== 'cover', !!flowAccent)
 
   return {
     accentBright: `rgb(${finalRgb.join(',')})`,

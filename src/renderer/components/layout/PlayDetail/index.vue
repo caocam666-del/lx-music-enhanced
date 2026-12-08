@@ -109,6 +109,7 @@ export default {
     const detailStyle = computed(() => {
       const accent = computeDetailAccent({
         coverAccent: coverAccent.value,
+        palette: coverPalette.value,
         backgroundMode: appSetting['playDetail.backgroundMode'],
         uiAccent: appSetting['playDetail.uiAccent'],
       })
@@ -172,6 +173,7 @@ export default {
       // 桌面歌词/灵动岛共用同一套取色逻辑）。此处只负责写进 :root，数值与抽取前一致。
       const accent = computeDetailAccent({
         coverAccent: coverAccent.value,
+        palette: coverPalette.value,
         backgroundMode: appSetting['playDetail.backgroundMode'],
         uiAccent: appSetting['playDetail.uiAccent'],
       })

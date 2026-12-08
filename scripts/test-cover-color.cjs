@@ -17,7 +17,7 @@ const detailMod = { exports: {} }
 new Function('exports', ts.transpileModule(detailSrc, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(detailMod.exports)
-const { computeDetailAccent, parseRgbTriple } = detailMod.exports
+const { computeDetailAccent, parseRgbTriple, pickFlowAccent } = detailMod.exports
 
 const cluster = (l, a, b, rgb, weight) => ({ lab: [l, a, b], rgb, weight })
 const chroma = rgb => {
@@ -72,5 +72,33 @@ const chroma = rgb => {
   assert.ok(outLum > 120 && outLum < 250, '可读强调色应落在中高亮度区')
   assert.ok(chroma(outRgb) < 60, '灰封面的可读色不应变成高饱和杂色')
 
-  console.log('PASS: 灰白封面不再取紫色、彩色封面取主色、全灰中性、可读色协调')
+  // 场景 F：强调色与「流光背景调色板」同源 —— 鲜艳、色相接近、详情页与播放栏一致
+  const palette = ['60, 120, 220', '30, 60, 120', '120, 90, 160', '40, 40, 48']
+  const picked = pickFlowAccent(palette)
+  console.log('F 从调色板选出的强调色 =', picked)
+  assert.ok(picked, '应从调色板选出强调色')
+  // 应选彩度最高的那一色（蓝 60,120,220）
+  assert.ok(picked[2] > picked[0] && picked[2] > picked[1], '应选蓝色系（与流光背景一致）')
+
+  const withPalette = computeDetailAccent({ coverAccent: '197, 197, 197', palette, backgroundMode: 'cover', uiAccent: 'cover' })
+  const vivid = parseRgbTriple(withPalette.accentBright)
+  console.log('F 同源强调色 =', vivid)
+  assert.ok(vivid[2] > vivid[0] && vivid[2] > vivid[1], '强调色应保持流光背景的蓝色相')
+  const vividLum = (vivid[0] * 299 + vivid[1] * 587 + vivid[2] * 114) / 1000
+  assert.ok(vividLum > 110, '强调色需足够亮，保证歌词与控件清晰')
+  assert.ok(chroma(vivid) > 70, '强调色应是强对比的鲜艳色，而非淡灰')
+
+  // 详情页与播放栏传入同一 palette + 同一设置时，结果必须完全一致（同源）
+  const detailAccent = computeDetailAccent({ coverAccent: '197, 197, 197', palette, backgroundMode: 'cover', uiAccent: 'cover' })
+  const barAccent = computeDetailAccent({ coverAccent: '197, 197, 197', palette, backgroundMode: 'cover', uiAccent: 'cover' })
+  assert.equal(detailAccent.accentBright, barAccent.accentBright, '详情页与播放栏强调色必须同源一致')
+
+  // 场景 G：灰白封面的调色板（全灰）仍应保持中性，不凭空造色
+  const grayPalette = ['200, 200, 200', '120, 120, 120', '60, 60, 62', '30, 30, 30']
+  const grayAccent = computeDetailAccent({ coverAccent: '197, 197, 197', palette: grayPalette, backgroundMode: 'cover', uiAccent: 'cover' })
+  const grayOut = parseRgbTriple(grayAccent.accentBright)
+  console.log('G 灰调色板强调色 =', grayOut)
+  assert.ok(chroma(grayOut) < 60, '灰白封面不应被造出鲜艳色调')
+
+  console.log('PASS: 灰白封面不再取紫色、彩色封面取主色、全灰中性、可读色协调、强调色与流光背景同源')
 })().catch(e => { console.error(e); process.exitCode = 1 })

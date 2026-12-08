@@ -353,8 +353,11 @@ export default {
       transform-origin: center;
       // Luminous Harmonic: 距离衰减（opacity/scale/filter 平滑过渡）
       // 时长与滚动 560ms 协调：整行淡入并轻微放大，与歌词上移同步收尾
-      transition: opacity .4s ease, transform .5s ease, filter .4s ease;
+      transition: opacity .4s ease, transform .5s ease, filter .4s ease,
+        background-color .5s ease, box-shadow .55s ease, text-shadow .45s ease;
       text-shadow: none;
+      background-color: transparent;
+      border-radius: 14px;
 
 
       &:hover { opacity: .8; }
@@ -395,6 +398,25 @@ export default {
         // 当前行用亮化版 accent（低亮度封面主色直接做文字色会发虚）
         color: var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)));
         font-weight: 600;
+      }
+      // Luminous Harmonic: 当前播放行「扩散光效跟随」——
+      // 背景径向光晕 + 文字外发光，随 .active 切换到新行时平滑过渡（跟随感），
+      // 并做极缓的呼吸缩放，让高亮像光一样在行间流动，而不是生硬切换。
+      &.line-mode.active, &.font-mode.active {
+        background-image: radial-gradient(
+          ellipse 68% 120% at 50% 52%,
+          color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 26%, transparent) 0%,
+          color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 10%, transparent) 46%,
+          transparent 78%
+        );
+        // 呼吸只动 box-shadow —— 行内样式会设置 opacity/transform/filter，
+        // 动画若用这些属性会被行内样式压制，故避开。
+        animation: lyric-glow-breathe 3.6s ease-in-out infinite;
+      }
+      &.line-mode.active .font-lrc, &.font-mode.active .font-lrc {
+        text-shadow:
+          0 0 10px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 60%, transparent),
+          0 0 26px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 34%, transparent);
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
@@ -579,13 +601,26 @@ export default {
   height: 70%;
 }
 
+// Luminous Harmonic: 当前行光晕呼吸（极缓，不抢歌词滚动节奏）
+// 只动 box-shadow：行内样式设置了 opacity/transform/filter，动画用这些会被压制。
+@keyframes lyric-glow-breathe {
+  0%, 100% {
+    box-shadow: 0 0 20px -10px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 34px -4px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 62%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lyric :global(.line-content) { transition: none; }
   .lyric :global(.font-lrc > span) { transform: none !important; filter: none !important; }
+  .lyric :global(.line-content.active) { animation: none !important; }
 }
 :global(.disableAnimation) .lyric {
   :global(.line-content) { transition: none; }
   :global(.font-lrc > span) { transform: none !important; filter: none !important; }
+  :global(.line-content.active) { animation: none !important; }
 }
 :global(.splitLayout) .right {
   padding: 24px 2vw;
