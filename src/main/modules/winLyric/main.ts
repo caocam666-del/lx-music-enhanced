@@ -704,7 +704,10 @@ export const createWindow = () => {
   }
 
   const winURL = process.env.NODE_ENV !== 'production' ? 'http://localhost:9081/lyric.html' : `file://${path.join(encodePath(__dirname), 'lyric.html')}`
-  void browserWindow.loadURL(winURL + `?os=${getPlatform()}&dark=${shouldUseDarkColors}&theme=${encodeURIComponent(JSON.stringify(theme))}`)
+  // 把当前模式作为 URL 参数传给歌词窗口：渲染层初始化时用它兜底覆盖 setting.mode，
+  // 避免「点开关后按旧模式打开常规歌词窗」的 IPC 时序问题。
+  const lyricMode = global.lx.appSetting['desktopLyric.mode'] || 'normal'
+  void browserWindow.loadURL(winURL + `?os=${getPlatform()}&dark=${shouldUseDarkColors}&theme=${encodeURIComponent(JSON.stringify(theme))}&mode=${encodeURIComponent(lyricMode)}`)
 
   winEvent()
   // browserWindow.webContents.openDevTools()
