@@ -396,29 +396,30 @@ export default {
       }
       // Luminous Harmonic: Pure-music 规则 — 取色只作用于「当前行」(.active);
       // 已播放行 (.font-mode.played) 是干净的纯白, 绝不取色
-      &.line-mode.active .font-lrc, &.font-mode.active .font-lrc {
-        // 当前行用亮化版 accent（低亮度封面主色直接做文字色会发虚）
-        color: var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)));
-        font-weight: 600;
+      &.line-mode.active .font-lrc {
+        // 逐行模式：整行高亮，用强调色混白专用色，亮度明显高于周围歌词
+        color: var(--detail-lyric-active, var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary))));
+        font-weight: 700;
       }
-      // Luminous Harmonic: 当前播放行「字形轮廓发光跟随」——
-      // 只用 text-shadow（贴合每个字的笔画轮廓），不要背景框/矩形光晕：
-      // 光效随 .active 换行时平滑过渡（跟随感），并做极缓的呼吸。
-      &.line-mode.active .font-lrc, &.font-mode.active .font-lrc {
+      // Luminous Harmonic: 当前行字形轮廓发光跟随 ——
+      // 逐行模式：整行有文字色，用 text-shadow 贴合字形发光；
+      // 逐字模式：文字靠 background-clip:text 填充，text-shadow 会作用于「所有字」
+      //          （含未唱的），所以改用 filter:drop-shadow —— 它跟随实际绘制的
+      //          已填色字形，未唱的透明字不会被点亮，高亮真正跟着歌词走。
+      // 两种模式都不用背景框/矩形光晕。
+      &.line-mode.active .font-lrc {
         text-shadow:
-          0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 72%, transparent),
-          0 0 16px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 46%, transparent),
-          0 0 32px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 24%, transparent);
+          0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 85%, transparent),
+          0 0 14px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 58%, transparent),
+          0 0 30px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 34%, transparent);
         animation: lyric-glyph-glow 3.6s ease-in-out infinite;
       }
-      // 逐字模式下文字在 span 上（背景裁剪填充），把发光也落到 span 上，
-      // 保证每个字都有自己的轮廓光，而不是整行一块光。
-      &.font-mode.active .font-lrc > span {
-        text-shadow:
-          0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 72%, transparent),
-          0 0 16px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 46%, transparent),
-          0 0 32px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 24%, transparent);
-        animation: lyric-glyph-glow 3.6s ease-in-out infinite;
+      // 逐字模式：只在「已唱」span（引擎加 .sung 标记）上发光，未唱字不发光——
+      // 高亮与强调真正跟着歌词逐字推进，而不是点亮整行。
+      &.font-mode.active > .line > .font-lrc > span.sung {
+        filter:
+          drop-shadow(0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 72%, transparent))
+          drop-shadow(0 0 13px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 42%, transparent));
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
@@ -441,8 +442,8 @@ export default {
       // 已唱渐变只出现在当前行 — 已播放行保持纯白
       &.font-mode.active > .line > .font-lrc {
         > span {
-          // 已唱部分渐变用亮化版 accent — 原始 accent 在暗封面下接近黑色, 歌词会"消失"
-          background-image: -webkit-linear-gradient(top, var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary))), var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary))));
+          // 已唱部分渐变用「强调色混白」的当前行色 — 保证比未唱部分和周围歌词都亮
+          background-image: -webkit-linear-gradient(top, var(--detail-lyric-active, var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)))), var(--detail-lyric-active, var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)))));
         }
       }
       // Luminous Harmonic: 间奏/纯音乐空行 → 三点呼吸动画（Pure-music 同款）
@@ -608,15 +609,15 @@ export default {
 @keyframes lyric-glyph-glow {
   0%, 100% {
     text-shadow:
-      0 0 5px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent),
-      0 0 13px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 34%, transparent),
-      0 0 26px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 16%, transparent);
+      0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 70%, transparent),
+      0 0 12px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 44%, transparent),
+      0 0 24px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 22%, transparent);
   }
   50% {
     text-shadow:
-      0 0 8px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 82%, transparent),
-      0 0 20px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 52%, transparent),
-      0 0 38px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 30%, transparent);
+      0 0 7px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 92%, transparent),
+      0 0 18px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 62%, transparent),
+      0 0 36px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 38%, transparent);
   }
 }
 

@@ -117,6 +117,9 @@ export default {
         '--detail-background-mode': appSetting['playDetail.backgroundMode'],
         '--detail-accent-color': accent.accentBright,
         '--detail-accent-bright': accent.accentBright,
+        // 当前行歌词专用色：向进度条强调色靠拢（只混 22% 白提亮，保留色相），
+        // 保证既与进度条同源，又明显亮于周围低透明度的近白歌词。
+        '--detail-lyric-active': `color-mix(in srgb, ${accent.accentBright} 78%, white)`,
         '--detail-on-accent': accent.onAccent ?? 'var(--color-on-primary, var(--color-primary-font))',
         '--detail-cover-image': appSetting['playDetail.backgroundMode'] == 'theme' || !musicInfo.pic ? 'none' : `url("${musicInfo.pic}")`,
         '--detail-theme-image': appSetting['playDetail.backgroundMode'] == 'theme' ? 'none' : 'var(--background-image)',

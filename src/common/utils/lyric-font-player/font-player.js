@@ -246,6 +246,8 @@ export default class FontPlayer {
     // Luminous Harmonic: 整行模式（forceLineMode）下 font 无 animation，直接跳过
     if (!font || !font.animation) return
     const fx = font.fxAnimation
+    // 标记该字为「已唱」，让 CSS 的发光只作用于已唱字形，不点亮未唱的字
+    if (font.dom?.classList) font.dom.classList.add('sung')
     switch (font.animation.playState) {
       case 'finished':
         break
@@ -359,6 +361,7 @@ export default class FontPlayer {
       font.animation.cancel()
       font.fxAnimation?.cancel()
       font.dom.style.backgroundSize = '0 100%'
+      font.dom?.classList?.remove('sung')
     }
 
     this.curFontNum--
@@ -387,6 +390,7 @@ export default class FontPlayer {
       font.animation.cancel()
       font.fxAnimation?.cancel()
       font.dom.style.backgroundSize = '100% 100%'
+      font.dom?.classList?.add('sung')
     }
     this.curFontNum = this.maxFontNum
   }
@@ -406,6 +410,7 @@ export default class FontPlayer {
       font.animation.cancel()
       font.fxAnimation?.cancel()
       font.dom.style.backgroundSize = '0 100%'
+      font.dom?.classList?.remove('sung')
     }
     this.curFontNum = 0
   }
