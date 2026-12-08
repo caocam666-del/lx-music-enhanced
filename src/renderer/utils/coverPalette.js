@@ -181,6 +181,62 @@ const toCss = ([r, g, b]) => `${r}, ${g}, ${b}`
 
 const luminanceOf = ([r, g, b]) => (r * 299 + g * 587 + b * 114) / 1000
 
+/**
+ * 从主色派生一个中性强调色：保持封面的灰度氛围。
+ * 灰度封面不该跳到某个无关的鲜艳杂色（如灰白封面取成紫色），
+ * 而是给主色一个极轻的暖调/冷调偏移，让强调色可辨但不破坏整体协调。
+ */
+const deriveNeutralAccent = (primary) => {
+  const [h, s, l] = rgbToHsl(primary.rgb[0], primary.rgb[1], primary.rgb[2])
+  // 主色本身已有微弱色相时保留它，只把饱和度压到很低（氛围色），
+  // 亮度提到中高区保证后续可读处理不会把它压成纯白或纯黑。
+  const neutralS = Math.min(s, 0.16)
+  const neutralL = Math.min(0.82, Math.max(0.5, l))
+  return hslToRgb(h, neutralS, neutralL)
+}
+
+/**
+ * 选择强调色（Pure-music 思路：尊重大面积主色，不让小面积杂色喧宾夺主）。
+ *
+ * 关键修正：此前用 weight^0.35 严重削弱面积权重，导致灰白封面里 3-5% 的紫色
+ * 噪点/文字/边缘也能战胜 60% 面积的主色，被选成 accent —— 与整体氛围严重冲突。
+ * 现在：
+ *  1. 权重指数提到 1（面积真正说话）；
+ *  2. 中高彩度簇合计面积需 >= 阈值才允许用彩度色，否则回退到主色派生的中性色；
+ *  3. 只有彩度色簇自身面积也不小（>= 单项阈值）才作为 accent。
+ *
+ * @param {Array<{lab:number[], rgb:number[], weight:number}>} clusters 按权重降序的簇
+ * @returns {{rgb:number[], neutral:boolean}} 选中的强调色 rgb 与是否中性派生
+ */
+export const selectAccent = (clusters) => {
+  if (!clusters?.length) return { rgb: [120, 120, 120], neutral: true }
+  const primary = clusters[0]
+  const chromaOf = c => Math.hypot(c.lab[1], c.lab[2])
+
+  // 中高彩度（Lab 彩度 >= 14）簇的合计面积占比
+  const COLORED_MIN_CHROMA = 14
+  // 有色面积需 >= 22% 才认定为"彩色封面"；单个 accent 簇面积需 >= 12%
+  const COLORED_AREA_THRESHOLD = 0.22
+  const SINGLE_AREA_THRESHOLD = 0.12
+  let coloredArea = 0
+  for (const c of clusters) if (chromaOf(c) >= COLORED_MIN_CHROMA) coloredArea += c.weight
+
+  if (coloredArea >= COLORED_AREA_THRESHOLD) {
+    // 真正的彩色封面：在够大的有色簇里按 面积 × 彩度 选 accent
+    let accent = null
+    let best = -1
+    for (const c of clusters) {
+      if (chromaOf(c) < COLORED_MIN_CHROMA || c.weight < SINGLE_AREA_THRESHOLD) continue
+      const score = c.weight * (0.55 + Math.min(chromaOf(c) / 45, 1) * 0.45)
+      if (score > best) { best = score; accent = c }
+    }
+    if (accent) return { rgb: accent.rgb, neutral: false }
+  }
+
+  // 灰 / 低饱和 / 杂色面积不足的封面：从主色派生中性强调色，保持灰度氛围
+  return { rgb: deriveNeutralAccent(primary), neutral: true }
+}
+
 // 从簇列表产出 {accent, palette}
 const buildPalette = clusters => {
   const primary = clusters[0]
@@ -214,22 +270,13 @@ const buildPalette = clusters => {
   // 槽位不足时用主色家族补齐（同 Pure-music：让主色家族占多槽）
   while (selected.length < PALETTE_SIZE) selected.push(primary)
 
-  // accent：彩度最高的簇（供进度条/歌词高亮），灰封面自动落到最近鲜色
-  let accent = clusters[0]
-  let bestChroma = -1
-  for (const c of clusters) {
-    const chroma = Math.hypot(c.lab[1], c.lab[2]) * Math.pow(c.weight, 0.35)
-    if (chroma > bestChroma) {
-      bestChroma = chroma
-      accent = c
-    }
-  }
-  if (bestChroma < 7) accent = primary // 全灰封面：退回主色，避免脏色
+  // accent：面积优先的强调色（灰白封面保持灰度氛围，不被小面积杂色带偏）
+  const accentSelection = selectAccent(clusters)
 
   return {
-    accent: toCss(accent.rgb),
+    accent: toCss(accentSelection.rgb),
     palette: selected.slice(0, PALETTE_SIZE).map(c => toCss(soften(c.rgb))),
-    luminance: luminanceOf(accent.rgb),
+    luminance: luminanceOf(accentSelection.rgb),
   }
 }
 
