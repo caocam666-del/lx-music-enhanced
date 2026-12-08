@@ -6,7 +6,7 @@
       </svg>
     </button>
     <template #content>
-      <div :class="$style.setting">
+      <div :class="$style.setting" :style="popupAccentStyle">
         <div :class="$style.info">
           <span>{{ playbackRate.toFixed(2) }}x</span>
           <div :class="$style.control">
@@ -29,6 +29,9 @@
 // import { computed } from '@common/utils/vueTools'
 import { playbackRate } from '@renderer/store/player/playbackRate'
 import { appSetting, updateSetting } from '@renderer/store/setting'
+import usePopupAccent from './usePopupAccent'
+
+const popupAccentStyle = usePopupAccent()
 
 const handleUpdatePlaybackRate = (val) => {
   window.app_event.setPlaybackRate(Math.round(val) / 100)
@@ -90,8 +93,8 @@ const updatePreservesPitch = (enabled) => {
 
   &.active {
     svg {
-      color: var(--color-primary);
-      opacity: .8;
+      color: var(--player-accent, var(--detail-accent-bright, var(--color-primary)));
+      opacity: .85;
     }
   }
 }
@@ -102,6 +105,16 @@ const updatePreservesPitch = (enabled) => {
   padding: 2px 3px;
   gap: 8px;
   width: 300px;
+
+  // 与音量气泡一致：覆盖内部基础控件变量为播放栏强调色（见 usePopupAccent）
+  --color-primary: var(--popup-accent, var(--color-primary));
+  --color-button-font: var(--popup-accent, var(--color-button-font));
+  --color-primary-alpha-700: color-mix(in srgb, var(--popup-accent, var(--color-primary)) 70%, transparent);
+  color: var(--detail-font-bright, var(--color-font));
+
+  .info span {
+    color: var(--popup-accent, var(--detail-font-bright, var(--color-font)));
+  }
 }
 
 .info {

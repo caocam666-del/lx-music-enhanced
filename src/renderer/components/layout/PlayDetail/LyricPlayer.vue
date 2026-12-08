@@ -1,5 +1,5 @@
 <template>
-  <div data-detail-pane :class="['right', $style.right]" :style="lrcFontSize">
+  <div data-detail-pane :class="['right', $style.right]" :style="paneStyle">
     <transition mode="out-in" enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" @after-enter="handleLyricTransitionEnter">
       <div
         v-if="hasLyric"
@@ -81,6 +81,15 @@ export default {
     const isZoomActiveLrc = computed(() => appSetting['playDetail.isZoomActiveLrc'])
     const isLyricBlur = computed(() => appSetting['playDetail.isLyricBlur'])
     const isShowLyricProgressSetting = computed(() => appSetting['playDetail.isShowLyricProgressSetting'])
+
+    // Luminous Harmonic: 把「字体」设置同步为 CSS 变量 --app-font。
+    // reset.less / luminous.less 之前把字体写死（含中文 :lang 规则），导致
+    // 设置页更换字体对歌词无效。现在这些样式改读 var(--app-font)，这里负责写入，
+    // 保证主歌词/翻译/罗马音与全应用一起跟随设置。
+    watch(() => appSetting['common.font'], (font) => {
+      if (font) document.documentElement.style.setProperty('--app-font', font)
+      else document.documentElement.style.removeProperty('--app-font')
+    }, { immediate: true })
 
     const hasLyric = computed(() => lyric.lines.length > 0 || Boolean(lyric.text))
     const isLyricLoading = computed(() => Boolean(playMusicInfo.musicInfo && playerMusicInfo.lrc == null))
@@ -203,8 +212,16 @@ export default {
         '--lyric-translation-scale': String(normalizeTranslationScale(appSetting['playDetail.translationFontScale'])),
       }
     })
+    // 字号变量 + 字体变量一起作用于歌词面板
+    const paneStyle = computed(() => ({
+      ...lrcFontSize.value,
+      fontFamily: 'var(--app-font, inherit)',
+    }))
     // 字号变化会改变每行实际高度，滚动锚点必须按新尺寸重新计算
     watch(() => appSetting['playDetail.translationFontScale'], () => {
+      void nextTick(() => { handleScrollLrc(0) })
+    })
+    watch(() => appSetting['playDetail.style.fontSize'], () => {
       void nextTick(() => { handleScrollLrc(0) })
     })
 
@@ -259,6 +276,7 @@ export default {
       isLyricLoading,
       lrcStyles,
       lrcFontSize,
+      paneStyle,
       isShowLrcSelectContent,
       isShowLyricProgressSetting,
       isZoomActiveLrc,
@@ -409,17 +427,20 @@ export default {
       // 两种模式都不用背景框/矩形光晕。
       &.line-mode.active .font-lrc {
         text-shadow:
-          0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 85%, transparent),
-          0 0 14px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 58%, transparent),
-          0 0 30px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 34%, transparent);
+          0 0 3px var(--detail-lyric-glow-1, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 90%, transparent)),
+          0 0 8px var(--detail-lyric-glow-2, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent)),
+          0 0 16px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
         animation: lyric-glyph-glow 3.6s ease-in-out infinite;
       }
-      // 逐字模式：只在「已唱」span（引擎加 .sung 标记）上发光，未唱字不发光——
-      // 高亮与强调真正跟着歌词逐字推进，而不是点亮整行。
+      // 逐字模式：只对已唱 span（.sung）发光。
+      // 关键修复：filter:drop-shadow 对 background-clip:text 的 inline span 无效，
+      // 改用 text-shadow —— 它基于字形绘制，对透明填充的渐变文字同样生效；
+      // 未唱 span 无 .sung，不发光。用独立发光变量避免嵌套 color-mix 解析失败。
       &.font-mode.active > .line > .font-lrc > span.sung {
-        filter:
-          drop-shadow(0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 72%, transparent))
-          drop-shadow(0 0 13px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 42%, transparent));
+        text-shadow:
+          0 0 3px var(--detail-lyric-glow-1, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 90%, transparent)),
+          0 0 8px var(--detail-lyric-glow-2, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent)),
+          0 0 16px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
@@ -609,15 +630,14 @@ export default {
 @keyframes lyric-glyph-glow {
   0%, 100% {
     text-shadow:
-      0 0 5px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 70%, transparent),
-      0 0 12px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 44%, transparent),
-      0 0 24px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 22%, transparent);
+      0 0 3px var(--detail-lyric-glow-2, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent)),
+      0 0 8px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
   }
   50% {
     text-shadow:
-      0 0 7px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 92%, transparent),
-      0 0 18px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 62%, transparent),
-      0 0 36px color-mix(in srgb, var(--detail-lyric-active, var(--detail-accent-bright, var(--color-primary))) 38%, transparent);
+      0 0 4px var(--detail-lyric-glow-1, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 90%, transparent)),
+      0 0 11px var(--detail-lyric-glow-2, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent)),
+      0 0 20px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
   }
 }
 

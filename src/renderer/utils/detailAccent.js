@@ -172,6 +172,46 @@ export const pickFlowAccent = (palette) => {
  * @returns {{accentBright: string, onAccent: string|null, accentColor: string|null, luminance: number}}
  *   accentColor 为 null 表示调用方应移除 --detail-accent-color（改用主题色变量）
  */
+/**
+ * 切歌时「取色空窗期」防闪烁缓存。
+ *
+ * 切歌瞬间 coverPalette / coverAccent 会被清空，computeDetailAccent 拿不到色
+ * 就回退 var(--color-primary)（主题色），等新封面取色完成再切回封面色 ——
+ * 这就是「控件闪一下主题色」的根因。这里缓存最近一次有效封面色，空窗期沿用，
+ * 只有明确「无封面 / 取色关闭 / 主题模式」才回退主题色并清缓存。
+ */
+let lastValidAccent = null
+export const clearStableAccentCache = () => { lastValidAccent = null }
+
+/**
+ * @param {object} opts 同 computeDetailAccent，额外可传 hasCover（是否有封面）
+ * @returns {{accentBright: string, onAccent: string|null, accentColor: string|null, luminance: number}}
+ */
+export const computeDetailAccentStable = (opts = {}) => {
+  const result = computeDetailAccent(opts)
+  const uiAccentMode = opts.uiAccent || 'cover'
+  // 主题模式 / 用户自选色：明确非封面取色，直接返回结果，不参与缓存
+  const themeMode = uiAccentMode === 'cover' && opts.backgroundMode === 'theme'
+  const explicitColor = uiAccentMode !== 'cover'
+  if (themeMode || explicitColor) return result
+
+  // 明确无封面（调用方传 hasCover === false）：回退主题色并清缓存
+  if (opts.hasCover === false) {
+    lastValidAccent = null
+    return result
+  }
+
+  // 有效封面色（accentBright 是 rgb(...) 字面量，不含 var()/color-mix 回退）→ 写入缓存
+  if (result.accentBright && result.accentBright.startsWith('rgb(')) {
+    lastValidAccent = result
+    return result
+  }
+
+  // 取色空窗期：沿用上一首有效色，避免闪回主题色
+  if (lastValidAccent) return lastValidAccent
+  return result
+}
+
 export const computeDetailAccent = ({ coverAccent, palette, backgroundMode, uiAccent } = {}) => {
   const uiAccentMode = uiAccent || 'cover'
   // 主题配色模式 + 未自定义色：维持原有行为，主题色轻混白

@@ -260,9 +260,9 @@ input[type="range"]:hover::-webkit-slider-thumb {
   color: var(--color-primary);
 }
 
-// Luminous Harmonic: 全局字体 (Manrope 做标题, Inter 做正文)
+// Luminous Harmonic: 全局字体 (common.font → --app-font) 优先，未设置时回退到默认字体栈
 body {
-  font-family: 'Inter', 'Manrope', -apple-system, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-family: var(--app-font, Inter), 'Manrope', -apple-system, 'Microsoft YaHei', 'PingFang SC', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

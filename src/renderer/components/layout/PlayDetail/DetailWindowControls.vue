@@ -32,24 +32,27 @@ import { computed, ref } from '@common/utils/vueTools'
 import { isFullscreen } from '@renderer/store'
 import { appSetting } from '@renderer/store/setting'
 import { setShowPlayerDetail } from '@renderer/store/player/action'
-import { coverAccent } from '@renderer/store/player/state'
+import { coverAccent, coverPalette } from '@renderer/store/player/state'
 import { closeWindow, minWindow, setFullScreen } from '@renderer/utils/ipc'
-import { parseThemeRgb, windowControlSurface } from '@renderer/utils/globalCoverTheme'
+import { parseThemeRgb, windowControlSurfaceNearBackground } from '@renderer/utils/globalCoverTheme'
+import { backgroundBaseColor } from './flowField'
 import { useTitlebarDoubleClick } from '@renderer/utils/compositions/useTitlebarDoubleClick'
 
 defineProps({ side: { type: String, default: 'right' } })
 const hovered = ref(false)
 const autoHide = computed(() => appSetting['playDetail.windowControls'] === 'auto')
 const themeBackground = computed(() => appSetting['playDetail.backgroundMode'] === 'theme')
-// 封面取色模式下让三键融入详情页；主题模式仍用 .theme 的中性样式。
-// 对比度由 windowControlSurface 计算并在不足时自动回退为纯深色。
+// 封面取色模式下让三键无限趋近详情页实际背景；主题模式仍用 .theme 的中性样式。
+// 背景色由流光调色板基底算出，保证与画面融为一体的同时保留可辨识色差与图标对比度。
 const controlsStyle = computed(() => {
   if (themeBackground.value) return null
-  const surface = windowControlSurface(parseThemeRgb(coverAccent.value))
+  const paletteRgb = coverPalette.value.map(parseThemeRgb).filter(Boolean)
+  const background = backgroundBaseColor(paletteRgb)
+  const surface = windowControlSurfaceNearBackground(parseThemeRgb(coverAccent.value), background)
   return {
     '--window-control-surface': surface.surface,
     '--window-control-stroke': surface.stroke,
-    '--window-control-ink': '#fff',
+    '--window-control-ink': surface.ink,
   }
 })
 const { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick } = useTitlebarDoubleClick()

@@ -2,8 +2,25 @@ import { onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 import { themeId, themeShouldUseDarkColors } from '@renderer/store'
 import { coverAccent, coverPalette, musicInfo } from '@renderer/store/player/state'
-import { createCoverThemeController, parseThemeRgb, type CoverColorMode } from '@renderer/utils/globalCoverTheme'
-import { pickFlowAccent } from '@renderer/utils/detailAccent'
+import { createCoverThemeController, parseThemeRgb, accentFromDetail, type CoverColorMode } from '@renderer/utils/globalCoverTheme'
+import { computeDetailAccentStable, pickFlowAccent } from '@renderer/utils/detailAccent'
+
+/** 详情页与全局取色共用的唯一强调色源。 */
+const resolveDetailAccent = (): string => {
+  // 详情页 computeDetailAccent 会优先取流光调色板最鲜艳色并提亮，
+  // 播放栏/歌词/全局按钮都用它，保证色相饱和度一致。
+  const accent = computeDetailAccentStable({
+    coverAccent: coverAccent.value,
+    palette: coverPalette.value,
+    backgroundMode: appSetting['playDetail.backgroundMode'],
+    uiAccent: appSetting['playDetail.uiAccent'],
+    hasCover: !!musicInfo.pic,
+  })
+  if (accent.accentBright && !accent.accentBright.includes('var(')) return accent.accentBright
+  const flow = pickFlowAccent(coverPalette.value)
+  if (flow) return `rgb(${flow.join(', ')})`
+  return coverAccent.value
+}
 
 export default () => {
   let controllers: Array<ReturnType<typeof createCoverThemeController>> = []
@@ -11,10 +28,8 @@ export default () => {
   const update = () => {
     // No artwork means no cover-derived recoloring; retain the selected theme.
     const mode: CoverColorMode = musicInfo.pic ? (appSetting['common.globalCoverColor'] ?? 'off') : 'off'
-    // 优先用详情页「流光背景」同一套调色板里最鲜艳的一色，
-    // 这样主界面强调色与详情页流光背景观感一致（用户反馈此前两者无关）。
-    const flow = pickFlowAccent(coverPalette.value)
-    const coverValue = flow ? `rgb(${flow.join(', ')})` : coverAccent.value
+    // 唯一真源：详情页算出的 accent（与背景流光/歌词高亮/播放栏同源）
+    const coverValue = resolveDetailAccent()
     for (const controller of controllers) controller.update(mode, coverValue)
   }
   onMounted(() => {
@@ -42,6 +57,8 @@ export default () => {
         cancelFrame: id => { cancelAnimationFrame(id) },
         now: () => performance.now(),
         reducedMotion: () => motion.matches || !appSetting['common.isShowAnimation'],
+        // 用详情页 accent 作为真源，只按用途调亮度，不再向主题色二次混合
+        resolveAccent: accentFromDetail,
       }))
     }
     // setTheme dispatches this after replacing its stylesheet. No observer and
@@ -57,6 +74,8 @@ export default () => {
     coverAccent,
     // 流光调色板变化（换歌/重新取色）时同步刷新主界面强调色
     coverPalette,
+    () => appSetting['playDetail.backgroundMode'],
+    () => appSetting['playDetail.uiAccent'],
     themeId,
     themeShouldUseDarkColors,
   ], update, { flush: 'post' })

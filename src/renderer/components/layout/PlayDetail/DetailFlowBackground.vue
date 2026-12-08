@@ -121,8 +121,8 @@ const draw = (now) => {
   // blending preserves dark palette identity while giving depth to light covers.
   const lightX = (0.5 + Math.sin(phase * 0.29) * 0.30) * w
   const lightY = (0.45 + Math.cos(phase * 0.23) * 0.27) * h
-  const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.35 + body * 0.13))
-  light.addColorStop(0, rgb(mix(colors[1], [245, 238, 255], 0.5), 0.16 + body * 0.15))
+  const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.35 + body * 0.22 + energy * 0.08))
+  light.addColorStop(0, rgb(mix(colors[1], [245, 238, 255], 0.5), Math.min(0.34, 0.14 + body * 0.22)))
   light.addColorStop(1, rgb(colors[1], 0))
   ctx.globalCompositeOperation = 'screen'
   ctx.fillStyle = light
@@ -161,7 +161,7 @@ const tick = (now) => {
     const dt = lastTime ? Math.min(0.12, (now - lastTime) / 1000) : 1 / 30
     lastTime = now
     lastDraw = now
-    if (moving) phase += dt * (1.15 + energy * 0.22)
+    if (moving) phase += dt * (1.15 + energy * 0.45 + bass * 0.25)
     let levels = { bass: 0, body: 0, energy: 0 }
     if (moving && isRhythm()) {
       try {
@@ -173,9 +173,10 @@ const tick = (now) => {
         }
       } catch { analyser = null }
     } else { analyser = null; bins = null }
-    energy = disabled ? 0 : smoothLevel(energy, levels.energy, dt)
-    bass = disabled ? 0 : smoothLevel(bass, levels.bass, dt, 0.065, 0.42)
-    body = disabled ? 0 : smoothLevel(body, levels.body, dt, 0.12, 0.6)
+    energy = disabled ? 0 : smoothLevel(energy, levels.energy, dt, 0.06, 0.5)
+    // bass 用更快的 attack（0.045）跟随鼓点，release（0.4）仍较缓避免过度闪烁
+    bass = disabled ? 0 : smoothLevel(bass, levels.bass, dt, 0.045, 0.4)
+    body = disabled ? 0 : smoothLevel(body, levels.body, dt, 0.09, 0.6)
     draw(now)
   }
   const releasing = !disabled && Math.max(energy, bass, body) > 0.001

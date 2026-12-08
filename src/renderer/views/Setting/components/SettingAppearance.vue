@@ -39,12 +39,6 @@ dd
       @update:model-value="updateSetting({'common.windowSizeId': $event})")
 
 dd
-  h3#basic_ui_density {{ $t('ui_density') }}
-  div
-    base-checkbox.gap-left(id="setting_density_comfortable" name="setting_density" need :model-value="appSetting['common.uiDensity'] || 'comfortable'" value="comfortable" :label="$t('ui_density_comfortable')" @update:model-value="updateSetting({'common.uiDensity': $event})")
-    base-checkbox.gap-left(id="setting_density_compact" name="setting_density" need :model-value="appSetting['common.uiDensity']" value="compact" :label="$t('ui_density_compact')" @update:model-value="updateSetting({'common.uiDensity': $event})")
-
-dd
   h3#basic_font_size {{ $t('setting__basic_font_size') }}
   div
     base-checkbox.gap-left(
@@ -58,12 +52,6 @@ dd
     base-selection.gap-left(:list="fontList" :model-value="fonts[0]" item-key="id" item-name="label" @update:model-value="updateFonts($event, fonts[1])")
     base-selection.gap-left(v-if="fonts[0]" :list="fontList" :model-value="fonts[1]" item-key="id" item-name="label" @update:model-value="updateFonts(fonts[0], $event)")
 
-dd
-  h3#basic_control_btn_position {{ $t('setting__basic_control_btn_position') }}
-  div
-    base-checkbox.gap-left(
-      v-for="item in controlBtnPositionList" :id="`setting_basic_control_btn_position_${item.id}`" :key="item.id"
-      name="setting_basic_control_btn_position" need :model-value="appSetting['common.controlBtnPosition']" :value="item.id" :label="item.name" @update:model-value="updateSetting({'common.controlBtnPosition': $event})")
 dd
   h3#basic_appearance 界面微调
   div

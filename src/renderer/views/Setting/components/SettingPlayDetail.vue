@@ -74,6 +74,20 @@ dd
     base-checkbox.gap-left(id="setting_play_detail_lrc_line" :model-value="appSetting['playDetail.style.lrcFontMode'] === false" :label="$t('setting__play_detail_lrc_line')" @update:model-value="setLrcFontMode(false)")
 
 dd
+  // Luminous Harmonic: 主歌词字号 — 直接绑定 --playDetail-lrc-font-size
+  h3#play_detail_lrc_font_size {{ $t('setting__basic_font_size') }}
+  div
+    div(:class="$style.rangeRow")
+      span(:class="$style.rangeValue") {{ lrcFontSizePercent }}%
+      common-setting-reset-btn(setting-key="playDetail.style.fontSize" :label="$t('setting__basic_font_size')" :modified="lrcFontSizePercent !== 140")
+    input(
+      :class="$style.range"
+      type="range" min="80" max="300" step="5"
+      :value="lrcFontSizePercent"
+      :aria-label="$t('setting__basic_font_size')"
+      @input="handleLrcFontSizeInput"
+    )
+dd
   // Luminous Harmonic: 翻译/罗马音字号 — 只作用于 .extended，不影响主歌词
   h3#play_detail_translation_font {{ $t('setting__play_detail_translation_font') }}
   div
@@ -126,6 +140,17 @@ export default {
       // 立即重建歌词引擎，让逐字/逐行切换立即生效
       setLyricMode(boolValue)
     }
+    // 主歌词字号：80-300%，默认 140%（与 lrcFontSize computed 的 /100 rem 一致）
+    const lrcFontSizePercent = computed(() => {
+      const num = Number(appSetting['playDetail.style.fontSize'])
+      if (!Number.isFinite(num) || num <= 0) return 140
+      return Math.min(300, Math.max(80, Math.round(num)))
+    })
+    const handleLrcFontSizeInput = (event) => {
+      const next = Number(event.target.value)
+      if (!Number.isFinite(next)) return
+      updateSetting({ 'playDetail.style.fontSize': Math.min(300, Math.max(80, Math.round(next))) })
+    }
     // 翻译/罗马音字号：70-160%，默认 100%（与历史样式一致）
     const translationFontScale = computed(() => {
       const num = Number(appSetting['playDetail.translationFontScale'])
@@ -142,6 +167,8 @@ export default {
       updateSetting,
       setBackgroundMode,
       setLrcFontMode,
+      lrcFontSizePercent,
+      handleLrcFontSizeInput,
       translationFontScale,
       handleTranslationFontInput,
       accentSwatches: [

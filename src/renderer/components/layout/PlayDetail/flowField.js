@@ -1,5 +1,12 @@
 // Deterministic field motion and audio envelopes, independent of canvas/Vue.
 export const clamp01 = value => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
+
+/** 与 DetailFlowBackground 一致的背景基底色（画布底色）。 */
+export const backgroundBaseColor = (paletteRgb) => {
+  const first = paletteRgb?.[0]
+  const lifted = first ? liftFieldColor(first) : [74, 104, 169]
+  return [26, 30, 44].map((v, i) => Math.round(v * 0.45 + lifted[i] * 0.55))
+}
 export const liftFieldColor = color => {
   const peak = Math.max(...color)
   if (peak >= 96) return color
@@ -34,12 +41,14 @@ export const getFlowFields = (phase, bass = 0, energy = 0) => {
     const angle = i * Math.PI / 3
     const orbit = phase * (0.22 + i * 0.019) + angle
     const direction = i % 2 ? -1 : 1
+    // 律动增强：位移/半径/亮度对 bass 更敏感（原 0.09/0.18/0.15 → 0.15/0.30/0.24）
+    const beat = bass * bass // 让鼓点更"跳"，同时抑制中段噪声
     fields.push({
-      x: 0.5 + Math.cos(orbit) * (0.36 + bass * 0.09) + Math.sin(phase * 0.31 + angle) * 0.09,
-      y: 0.5 + Math.sin(orbit * direction + angle * 0.35) * (0.33 + bass * 0.07),
-      radius: 0.48 + (i % 3) * 0.075 + bass * 0.18 + energy * 0.08,
-      alpha: 0.68 + energy * 0.15,
-      highlight: 0.10 + energy * 0.16 + bass * (i % 2 ? 0.08 : 0.03),
+      x: 0.5 + Math.cos(orbit) * (0.36 + beat * 0.15) + Math.sin(phase * 0.31 + angle) * 0.09,
+      y: 0.5 + Math.sin(orbit * direction + angle * 0.35) * (0.33 + beat * 0.12),
+      radius: 0.48 + (i % 3) * 0.075 + beat * 0.30 + energy * 0.14,
+      alpha: Math.min(0.95, 0.64 + energy * 0.24),
+      highlight: Math.min(0.62, 0.08 + energy * 0.26 + beat * (i % 2 ? 0.15 : 0.07)),
     })
   }
   return fields

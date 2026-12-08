@@ -14,8 +14,8 @@
 <script setup>
 import { appSetting } from '@renderer/store/setting'
 import { computed } from '@common/utils/vueTools'
-import { coverAccent, coverPalette } from '@renderer/store/player/state'
-import { computeDetailAccent } from '@renderer/utils/detailAccent'
+import { coverAccent, coverPalette, musicInfo } from '@renderer/store/player/state'
+import { computeDetailAccentStable } from '@renderer/utils/detailAccent'
 import MiniWidthProgress from './MiniWidthProgress.vue'
 import FullWidthProgress from './FullWidthProgress.vue'
 import MiddleWidthProgress from './MiddleWidthProgress.vue'
@@ -24,12 +24,13 @@ import MiddleWidthProgress from './MiddleWidthProgress.vue'
 // overlay is closed. Local aliases prevent stale root variables after closing it.
 const accentStyles = computed(() => {
   const followCover = appSetting['common.playBarColorSource'] === 'cover'
-  const accent = computeDetailAccent({
+  const accent = computeDetailAccentStable({
     coverAccent: coverAccent.value,
     // 与详情页流光背景同一套调色板，保证播放栏控件颜色和背景同源
     palette: coverPalette.value,
     backgroundMode: followCover ? appSetting['playDetail.backgroundMode'] : 'theme',
     uiAccent: followCover ? appSetting['playDetail.uiAccent'] : 'cover',
+    hasCover: !!musicInfo.pic,
   })
   const color = followCover ? accent.accentBright : 'var(--color-primary)'
   return {

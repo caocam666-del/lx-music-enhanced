@@ -78,7 +78,7 @@ import ControlBtnsRightHeader from './ControlBtnsRightHeader.vue'
 import { registerAutoHideMounse, unregisterAutoHideMounse } from './autoHideMounse'
 import { appSetting } from '@renderer/store/setting'
 import { getCoverPalette } from '@renderer/utils/coverPalette'
-import { computeDetailAccent, DETAIL_FONT_BRIGHT, DETAIL_FONT_SHADOW, DETAIL_LYRIC_SHADOW, DETAIL_SCRIM_OPACITY } from '@renderer/utils/detailAccent'
+import { computeDetailAccentStable, DETAIL_FONT_BRIGHT, DETAIL_FONT_SHADOW, DETAIL_LYRIC_SHADOW, DETAIL_SCRIM_OPACITY } from '@renderer/utils/detailAccent'
 import DetailFlowBackground from './DetailFlowBackground.vue'
 import SquareArtworkVisualizer from './SquareArtworkVisualizer.vue'
 
@@ -107,19 +107,23 @@ export default {
     const detailView = sharedDetailView
     useDetailCommentViewSync()
     const detailStyle = computed(() => {
-      const accent = computeDetailAccent({
+      const accent = computeDetailAccentStable({
         coverAccent: coverAccent.value,
         palette: coverPalette.value,
         backgroundMode: appSetting['playDetail.backgroundMode'],
         uiAccent: appSetting['playDetail.uiAccent'],
+        hasCover: !!musicInfo.pic,
       })
       return {
         '--detail-background-mode': appSetting['playDetail.backgroundMode'],
         '--detail-accent-color': accent.accentBright,
         '--detail-accent-bright': accent.accentBright,
-        // 当前行歌词专用色：向进度条强调色靠拢（只混 22% 白提亮，保留色相），
-        // 保证既与进度条同源，又明显亮于周围低透明度的近白歌词。
-        '--detail-lyric-active': `color-mix(in srgb, ${accent.accentBright} 78%, white)`,
+        // 当前行歌词专用色：向进度条强调色靠拢（70% 强调色+30% 白，比之前更亮更锐），
+        // 并用独立的发光变量（单层 color-mix）避免嵌套解析失败。
+        '--detail-lyric-active': `color-mix(in srgb, ${accent.accentBright} 70%, white)`,
+        '--detail-lyric-glow-1': `color-mix(in srgb, ${accent.accentBright} 90%, transparent)`,
+        '--detail-lyric-glow-2': `color-mix(in srgb, ${accent.accentBright} 58%, transparent)`,
+        '--detail-lyric-glow-3': `color-mix(in srgb, ${accent.accentBright} 32%, transparent)`,
         '--detail-on-accent': accent.onAccent ?? 'var(--color-on-primary, var(--color-primary-font))',
         '--detail-cover-image': appSetting['playDetail.backgroundMode'] == 'theme' || !musicInfo.pic ? 'none' : `url("${musicInfo.pic}")`,
         '--detail-theme-image': appSetting['playDetail.backgroundMode'] == 'theme' ? 'none' : 'var(--background-image)',
@@ -174,11 +178,12 @@ export default {
       }
       // Luminous Harmonic: 强调色计算已抽到 @renderer/utils/detailAccent（详情页与
       // 桌面歌词/灵动岛共用同一套取色逻辑）。此处只负责写进 :root，数值与抽取前一致。
-      const accent = computeDetailAccent({
+      const accent = computeDetailAccentStable({
         coverAccent: coverAccent.value,
         palette: coverPalette.value,
         backgroundMode: appSetting['playDetail.backgroundMode'],
         uiAccent: appSetting['playDetail.uiAccent'],
+        hasCover: !!musicInfo.pic,
       })
       document.documentElement.style.setProperty('--detail-accent-color', accent.accentColor)
       document.documentElement.style.setProperty('--detail-accent-bright', accent.accentBright)

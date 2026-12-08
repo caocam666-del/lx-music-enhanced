@@ -81,6 +81,33 @@ export const blendOver = (foreground: ColorTriple, background: ColorTriple, alph
 
 export const contrastRatio = (first: ColorTriple, second: ColorTriple) => contrast(first, second)
 
+/**
+ * 详情页右上角按钮表面色：以详情页实际背景色为基底，无限趋近背景，
+ * 但通过轻微压暗 + 封面色相微调保持可辨识色差，并保证图标对比度 >= 3。
+ * @param accent 当前强调色（用于色相微调）
+ * @param background 详情页背景色（流光基底色）
+ */
+export const windowControlSurfaceNearBackground = (accent: ColorTriple | null, background: ColorTriple | null) => {
+  const white: ColorTriple = [255, 255, 255]
+  const base: ColorTriple = background ?? WINDOW_CONTROL_BASE
+  // 无限趋近背景：只做 8% 压暗和极轻封面色相偏移，保留可辨识色差。
+  const tinted = accent ? tintSurface(base, accent, 0.06) : base
+  const surface = tinted.map(v => Math.round(v * 0.92)) as ColorTriple
+  // 图标色：与表面对比度 >= 3 且尽量高对比
+  const whiteContrast = contrast(white, surface)
+  const darkContrast = contrast([17, 19, 24], surface)
+  const ink = whiteContrast >= darkContrast ? white : [17, 19, 24]
+  const ratio = Math.max(whiteContrast, darkContrast)
+  return {
+    tinted: !!accent,
+    surface: `rgb(${surface.join(' ')} / .86)`,
+    stroke: `rgb(${ink.join(' ')} / .22)`,
+    ink: ink === white ? '#ffffff' : '#111318',
+    contrast: ratio,
+    deltaFromBackground: contrast(surface, base),
+  }
+}
+
 const WINDOW_CONTROL_BASE: ColorTriple = [17, 23, 34]
 const WINDOW_CONTROL_ALPHA = 0.68
 const MIN_ICON_CONTRAST = 4.5
@@ -198,7 +225,26 @@ interface CoverThemeOptions {
   cancelFrame: (id: number) => void
   now: () => number
   reducedMotion: () => boolean
+  /** 自定义色源解析：传入时接管 mixCoverAccent，用于全局取色与详情页同源 */
+  resolveAccent?: (base: ColorTriple, source: ColorTriple, mode: CoverColorMode) => ColorTriple
 }
+
+/**
+ * 详情页 accent 已知是最终强调色时，用它作为唯一真源。
+ * 只按用途微调亮度（强/柔），色相与饱和度原样保留 —— 保证主界面按钮/字体/卡片/
+ * 播放栏与详情页背景/歌词高亮色相饱和度完全一致（用户反馈此前不一致）。
+ */
+export const accentFromDetail = (base: ColorTriple, detail: ColorTriple, mode: CoverColorMode): ColorTriple => {
+  const [dh, ds, dl] = toHsl(detail)
+  const [bh, bs, bl] = toHsl(base)
+  // 中性色（灰度封面）没有可靠色相，回退到主题色相，避免造出色偏。
+  const hue = ds < 0.08 ? bh : dh
+  const saturation = ds < 0.08 ? Math.min(bs, 0.12) : clamp(ds, 0.10, 0.85)
+  // 强模式更接近详情页亮度，柔模式略向主题亮度靠拢；两者色相/饱和度一致。
+  const light = clamp(mode === 'strong' ? dl : dl * 0.85 + bl * 0.15, 0.2, 0.9)
+  return fromHsl([hue, saturation, light]).map(Math.round) as ColorTriple
+}
+
 export const createCoverThemeController = (options: CoverThemeOptions) => {
   const layer = createCoverPropertyLayer(options.target.style)
   let frame = 0
@@ -217,7 +263,9 @@ export const createCoverThemeController = (options: CoverThemeOptions) => {
       layer.restore(); options.target.removeAttribute('data-cover-tint'); visibleAccent = null
       return
     }
-    const target = mixCoverAccent(primary, cover, mode)
+    const target = options.resolveAccent
+      ? options.resolveAccent(primary, cover, mode)
+      : mixCoverAccent(primary, cover, mode)
     const from = visibleAccent ?? primary
     const commit = () => {
       visibleAccent = target

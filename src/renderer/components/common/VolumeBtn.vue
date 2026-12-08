@@ -6,7 +6,7 @@
       </svg>
     </button>
     <template #content>
-      <div :class="$style.setting">
+      <div :class="$style.setting" :style="popupAccentStyle">
         <div :class="$style.info">
           <span>{{ Math.trunc(volume * 100) }}%</span>
           <base-checkbox
@@ -24,11 +24,14 @@
 
 <script setup>
 import { computed } from '@common/utils/vueTools'
+import usePopupAccent from './usePopupAccent'
 // import useNextTogglePlay from '@renderer/utils/compositions/useNextTogglePlay'
 // import useToggleDesktopLyric from '@renderer/utils/compositions/useToggleDesktopLyric'
 // import { musicInfo, playMusicInfo } from '@renderer/store/player/state'
 import { saveVolumeIsMute } from '@renderer/store/setting'
 import { volume, isMute } from '@renderer/store/player/volume'
+
+const popupAccentStyle = usePopupAccent()
 
 const handleWheel = (event) => {
   window.app_event.setVolume(Math.round(volume.value * 100 + (-event.deltaY / 100 * 2)) / 100)
@@ -97,6 +100,19 @@ const icon = computed(() => {
   padding: 2px 3px;
   gap: 8px;
   width: 140px;
+
+  // 气泡被 Teleport 到 #root，拿不到 #player 的强调色。
+  // usePopupAccent 从 #player 读出后写到本节点（--popup-accent / --popup-on-accent），
+  // 这里覆盖内部基础控件使用的变量，使滑块/复选/文字与播放栏同源。
+  --color-primary: var(--popup-accent, var(--color-primary));
+  --color-button-font: var(--popup-accent, var(--color-button-font));
+  --color-primary-alpha-700: color-mix(in srgb, var(--popup-accent, var(--color-primary)) 70%, transparent);
+  // 数字与文字用前景色，保证在半透明深色气泡上清晰
+  color: var(--detail-font-bright, var(--color-font));
+
+  .info span {
+    color: var(--popup-accent, var(--detail-font-bright, var(--color-font)));
+  }
 }
 
 .info {

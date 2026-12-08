@@ -29,6 +29,10 @@ export default () => {
 
   watch(() => appSetting['common.font'], (val) => {
     document.documentElement.style.fontFamily = val
+    // 同步写入 CSS 变量：reset.less / luminous.less 的字体栈以 var(--app-font) 为首选，
+    // 这样更换字体能真正作用到中文界面与详情页歌词（此前被 :lang 规则写死而失效）。
+    if (val) document.documentElement.style.setProperty('--app-font', val)
+    else document.documentElement.style.removeProperty('--app-font')
   }, {
     immediate: true,
   })

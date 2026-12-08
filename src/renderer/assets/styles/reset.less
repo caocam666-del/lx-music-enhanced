@@ -3,26 +3,28 @@
 /* Luminous Harmonic: 西文优先 Manrope, 中文回退系统字体 (苹方/微软雅黑) */
 @import './fonts.less';
 
+// Luminous Harmonic: 全局字体设置（common.font → --app-font）优先于系统/平台字体。
+// 未设置时回退到原来的按语言字体列表，保证默认观感不变。
 @font-latin: 'Manrope', 'Plus Jakarta Sans', 'Inter';
 
-.windows { font-family: @font-latin, "Segoe WPC", "Segoe UI", sans-serif; }
-.windows:lang(zh-Hans) { font-family: @font-latin, "Microsoft YaHei", "Segoe WPC", "Segoe UI", sans-serif; }
-.windows:lang(zh-Hant) { font-family: @font-latin, "Microsoft Jhenghei", "Segoe WPC", "Segoe UI", sans-serif; }
-.windows:lang(ja) { font-family: @font-latin, "Yu Gothic UI", "Meiryo UI", "Segoe WPC", "Segoe UI", sans-serif; }
-.windows:lang(ko) { font-family: @font-latin, "Malgun Gothic", "Dotom", "Segoe WPC", "Segoe UI", sans-serif; }
+.windows { font-family: var(--app-font, Inter), "Segoe WPC", "Segoe UI", sans-serif; }
+.windows:lang(zh-Hans) { font-family: var(--app-font, Inter), "Microsoft YaHei", "Segoe WPC", "Segoe UI", sans-serif; }
+.windows:lang(zh-Hant) { font-family: var(--app-font, Inter), "Microsoft Jhenghei", "Segoe WPC", "Segoe UI", sans-serif; }
+.windows:lang(ja) { font-family: var(--app-font, Inter), "Yu Gothic UI", "Meiryo UI", "Segoe WPC", "Segoe UI", sans-serif; }
+.windows:lang(ko) { font-family: var(--app-font, Inter), "Malgun Gothic", "Dotom", "Segoe WPC", "Segoe UI", sans-serif; }
 
-.mac { font-family: @font-latin, -apple-system, BlinkMacSystemFont, sans-serif; }
-.mac:lang(zh-Hans) { font-family: @font-latin, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif; }
-.mac:lang(zh-Hant) { font-family: @font-latin, -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; }
-.mac:lang(ja) { font-family: @font-latin, -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic Pro", sans-serif; }
-.mac:lang(ko) { font-family: @font-latin, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Nanum Gothic", "AppleGothic", sans-serif; }
+.mac { font-family: var(--app-font, Inter), -apple-system, BlinkMacSystemFont, sans-serif; }
+.mac:lang(zh-Hans) { font-family: var(--app-font, Inter), -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif; }
+.mac:lang(zh-Hant) { font-family: var(--app-font, Inter), -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; }
+.mac:lang(ja) { font-family: var(--app-font, Inter), -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic Pro", sans-serif; }
+.mac:lang(ko) { font-family: var(--app-font, Inter), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Nanum Gothic", "AppleGothic", sans-serif; }
 
 /* Linux: add `system-ui` as first font and not `Ubuntu` to allow other distribution pick their standard OS font */
-.linux { font-family: @font-latin, system-ui, "Ubuntu", "Droid Sans", sans-serif; }
-.linux:lang(zh-Hans) { font-family: @font-latin, system-ui, "Ubuntu", "Droid Sans", "Source Han Sans SC", "Source Han Sans CN", "Source Han Sans", sans-serif; }
-.linux:lang(zh-Hant) { font-family: @font-latin, system-ui, "Ubuntu", "Droid Sans", "Source Han Sans TC", "Source Han Sans TW", "Source Han Sans", sans-serif; }
-.linux:lang(ja) { font-family: @font-latin, system-ui, "Ubuntu", "Droid Sans", "Source Han Sans J", "Source Han Sans JP", "Source Han Sans", sans-serif; }
-.linux:lang(ko) { font-family: @font-latin, system-ui, "Ubuntu", "Droid Sans", "Source Han Sans K", "Source Han Sans JR", "Source Han Sans", "UnDotum", "FBaekmuk Gulim", sans-serif; }
+.linux { font-family: var(--app-font, Inter), system-ui, "Ubuntu", "Droid Sans", sans-serif; }
+.linux:lang(zh-Hans) { font-family: var(--app-font, Inter), system-ui, "Ubuntu", "Droid Sans", "Source Han Sans SC", "Source Han Sans CN", "Source Han Sans", sans-serif; }
+.linux:lang(zh-Hant) { font-family: var(--app-font, Inter), system-ui, "Ubuntu", "Droid Sans", "Source Han Sans TC", "Source Han Sans TW", "Source Han Sans", sans-serif; }
+.linux:lang(ja) { font-family: var(--app-font, Inter), system-ui, "Ubuntu", "Droid Sans", "Source Han Sans J", "Source Han Sans JP", "Source Han Sans", sans-serif; }
+.linux:lang(ko) { font-family: var(--app-font, Inter), system-ui, "Ubuntu", "Droid Sans", "Source Han Sans K", "Source Han Sans JR", "Source Han Sans", "UnDotum", "FBaekmuk Gulim", sans-serif; }
 
 
 html, body, div, span, applet, object, iframe,
