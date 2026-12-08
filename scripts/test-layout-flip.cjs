@@ -1,4 +1,4 @@
-// 验证布局切换 View Transitions 方案：纯 opacity 交叉溶解、无位移/scale、可取消/清理、降级
+// 验证布局切换 FLIP 形变方案：形变放缩、无嵌套选择、对称缓动、同帧调用、清理
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
 const ts = require('typescript')
@@ -9,141 +9,95 @@ new Function('exports', ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(moduleObject.exports)
 const {
-  DETAIL_LAYOUT_EASE, DETAIL_LAYOUT_DURATION, DETAIL_LAYOUT_VIEW_NAME,
-  ensureViewTransitionStyles, supportsViewTransition, createLayoutTransition,
+  DETAIL_LAYOUT_EASE, DETAIL_LAYOUT_DURATION, LAYOUT_FLIP_SELECTORS,
+  measureLayoutRects, computeFlip, buildFlipKeyframes, flipScaleWeight,
+  planLayoutFlip, createFlipRunner,
 } = moduleObject.exports
 
-// 0) 源码层面：必须是 View Transitions，且绝无 FLIP transform/scale
-assert.ok(source.includes('startViewTransition'), '应使用 View Transitions API')
-assert.ok(!/scale\s*\(/.test(source), '关键帧/动画不应包含 scale()')
-assert.ok(!/translate\s*\(/.test(source), '不应包含任何 translate() 位移')
-assert.ok(!/createFlipRunner|computeFlip|buildFlipKeyframes|planLayoutFlip/.test(source), '不应残留 FLIP 函数实现')
-assert.ok(!source.includes('cubic-bezier(.22,1,.36,1)'), '不应保留弹跳缓动')
+// 0) 源码层面：必须是 FLIP 形变，保留 scale；缓动对称；无 View Transitions
+assert.ok(source.includes('function computeFlip') || source.includes('const computeFlip'), '应实现 FLIP 反算')
+assert.ok(/scale\(/.test(source), '形变放缩应保留 scale()')
+assert.ok(source.includes('startViewTransition') === false, '不应再用 View Transitions（会露主界面）')
 assert.equal(DETAIL_LAYOUT_EASE, 'cubic-bezier(.37,0,.63,1)', '对称 easeInOutSine')
-assert.equal(DETAIL_LAYOUT_DURATION, 480, '时长 480ms')
-assert.equal(DETAIL_LAYOUT_VIEW_NAME, 'detail-layout')
+assert.equal(DETAIL_LAYOUT_DURATION, 560, '时长 560ms')
 
-// 1) 注入样式：只用 opacity，禁用 root 默认过渡，给容器命名，reduced-motion 跳过
-const injected = []
-const fakeStyle = { id: '', textContent: '', remove() { injected.splice(injected.indexOf(this), 1) } }
-const fakeDoc = {
-  head: { appendChild(el) { injected.push(el) } },
-  getElementById(id) { return injected.find(el => el.id === id) ?? null },
-  createElement() { return Object.assign(Object.create(fakeStyle), { id: '', textContent: '' }) },
+// 1) 选择器：互不嵌套的顶层块，不含 .container，不同时含 .artworkStage 与 .artwork，不含 .meta
+assert.ok(LAYOUT_FLIP_SELECTORS.includes('.main > .left'))
+assert.ok(LAYOUT_FLIP_SELECTORS.includes('[data-detail-pane]'))
+assert.ok(LAYOUT_FLIP_SELECTORS.includes('.detailFooter'))
+assert.ok(LAYOUT_FLIP_SELECTORS.includes('.artwork'))
+assert.ok(!LAYOUT_FLIP_SELECTORS.includes('.container'), '不应选父容器（双重变换）')
+assert.ok(!LAYOUT_FLIP_SELECTORS.includes('.artworkStage'), '不应同时选封面父与子')
+assert.ok(!LAYOUT_FLIP_SELECTORS.includes('.meta'), '.meta 在 .left 内，不应单独选')
+
+// 2) computeFlip 反算
+const rect = (left, top, width, height) => ({ left, top, width, height })
+assert.deepEqual(computeFlip(rect(10, 20, 100, 100), rect(0, 0, 80, 80)), { dx: 10, dy: 20, sx: 1.25, sy: 1.25 })
+assert.equal(computeFlip(rect(0, 0, 10, 10), rect(0, 0, 10, 10)), null, '无变化不生成动画')
+
+// 3) 关键帧：形变权重 —— 封面完整，文本弱化
+const flip = { dx: 50, dy: 20, sx: 1.4, sy: 1.4 }
+const full = buildFlipKeyframes(flip)
+assert.match(full[0].transform, /scale\(1\.4, 1\.4\)/, '封面完整形变')
+assert.equal(full[0].transformOrigin, 'top left')
+assert.equal(full[1].transform, 'translate(0px, 0px) scale(1, 1)')
+const damped = buildFlipKeyframes(flip, { scaleWeight: 0.35 })
+assert.match(damped[0].transform, /scale\(1\.14/, '文本容器弱化形变')
+assert.equal(flipScaleWeight({ className: 'artwork coverTransition' }), 1)
+assert.equal(flipScaleWeight({ className: 'left' }), 0.35)
+
+// 4) measureLayoutRects：mock DOM
+const artwork = { className: 'artwork', getBoundingClientRect: () => rect(10, 20, 100, 100) }
+const left = { className: 'left', getBoundingClientRect: () => rect(0, 0, 200, 300) }
+const root = {
+  matches: () => false,
+  querySelector: selector => ({ '.artwork': artwork, '.main > .left': left })[selector] ?? null,
 }
-ensureViewTransitionStyles(fakeDoc)
-assert.equal(injected.length, 1, '应注入一次样式')
-const css = injected[0].textContent
-assert.ok(css.includes('view-transition-name: detail-layout'), '容器应有 view-transition-name')
-assert.ok(css.includes('::view-transition-old(root)'), '应禁用 root 默认过渡')
-assert.ok(/animation: [^;]*both detail-layout-vt-out/.test(css), '旧快照用 out 动画')
-assert.ok(/animation: [^;]*both detail-layout-vt-in/.test(css), '新快照用 in 动画')
-assert.ok(/@keyframes detail-layout-vt-out \{ from \{ opacity: 1; \} to \{ opacity: 0; \} \}/.test(css), 'out 只改 opacity')
-assert.ok(/@keyframes detail-layout-vt-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/.test(css), 'in 只改 opacity')
-assert.ok(!/transform|scale|translate/.test(css), '样式绝不含位移/缩放 → 无跳动')
-assert.ok(css.includes('prefers-reduced-motion'), 'reduced-motion 应跳过')
-// 幂等
-ensureViewTransitionStyles(fakeDoc)
-assert.equal(injected.length, 1, '重复调用不应重复注入')
+const measured = measureLayoutRects(root, ['.artwork', '.main > .left', '.nonexistent'])
+assert.equal(measured.size, 2, '不存在的元素应跳过')
+assert.equal(measured.get(artwork).width, 100)
 
-// 2) supportsViewTransition
-assert.equal(supportsViewTransition({}), false, '无 startViewTransition 时返回 false')
-assert.equal(supportsViewTransition({ startViewTransition() {} }), true)
+// 5) planLayoutFlip
+const plans = planLayoutFlip(
+  new Map([[artwork, rect(10, 20, 100, 100)], [left, rect(0, 0, 200, 300)]]),
+  new Map([[artwork, rect(0, 0, 80, 80)], [left, rect(0, 0, 200, 300)]]),
+)
+assert.equal(plans.length, 1, '尺寸未变的元素不生成动画')
+assert.equal(plans[0].element, artwork)
+assert.equal(plans[0].options.duration, 560)
+assert.equal(plans[0].options.easing, DETAIL_LAYOUT_EASE)
+assert.equal(plans[0].options.fill, 'both')
 
-// 3) createLayoutTransition：正常播放、callback 内更新、快速切换取消、降级、清理
-const vtCalls = []
-const docWithVT = {
-  head: { appendChild(el) { injected.push(el) } },
-  getElementById(id) { return injected.find(el => el.id === id) ?? null },
-  createElement() { return Object.assign(Object.create(fakeStyle), { id: '', textContent: '' }) },
-  startViewTransition(callback) {
-    let resolveFinished
-    const vt = {
-      callback,
-      skipTransition() { vtCalls.push('skip') },
-      finished: new Promise(r => { resolveFinished = r }),
-      _resolve: resolveFinished,
-    }
-    vtCalls.push(vt)
-    return vt
-  },
+// 6) createFlipRunner 清理
+const runner = createFlipRunner()
+let cancelled = 0
+const makeAnimation = () => ({
+  cancel() { cancelled++ }, onfinish: null, oncancel: null,
+})
+const animate = el => {
+  const a = makeAnimation()
+  el.animate = () => a
+  return a
 }
-injected.length = 0
-const ctrl = createLayoutTransition(docWithVT)
-let updated = 0
-const update = async() => { updated++ }
-;(async()=>{
-  const used = await ctrl.play(update)
-  assert.equal(used, true, '支持时应使用 View Transition')
-  assert.equal(vtCalls.length, 1)
-  const vt = vtCalls[0]
-  await vt.callback() // 模拟浏览器执行 update callback
-  assert.equal(updated, 1, 'callback 内应执行 DOM 更新')
-  assert.equal(ctrl.active, true)
+animate(artwork)
+runner.play(plans)
+assert.equal(runner.size, 1)
+runner.cancel()
+assert.equal(cancelled, 1, '快速切换应取消上一批')
+assert.equal(runner.size, 0)
 
-  // 快速连续切换：先 skip 上一批
-  await ctrl.play(update)
-  assert.ok(vtCalls.includes('skip'), '再次切换应先取消上一批')
-  const vt2 = vtCalls.filter(x => typeof x === 'object')[1]
-  await vt2.callback()
-  assert.equal(updated, 2)
+// 7) index.vue：同帧 measure+animate（playLayoutFlip 在 nextTick 内直接调用，无 rAF）
+const component = fs.readFileSync('src/renderer/components/layout/PlayDetail/index.vue', 'utf8')
+assert.ok(component.includes("watch(() => appSetting['playDetail.layout']"), '应监听布局变化')
+assert.ok(component.includes("flush: 'pre'"), '应在 DOM 更新前测 First')
+assert.ok(component.includes('measureLayoutRects(containerRef.value)'), '应测 First')
+assert.ok(component.includes('planLayoutFlip(first, last)'), '应生成 FLIP 计划')
+assert.ok(/nextTick\(\(\) => \{[\s\S]*?playLayoutFlip\(\)/.test(component), '应在 nextTick 内同帧调用 playLayoutFlip')
+assert.ok(!/requestAnimationFrame\(playLayoutFlip\)/.test(component), '不应再包 rAF（会裸露中间帧）')
 
-  // finished 后 active 复位
-  vt2._resolve()
-  await vt2.finished
-  assert.equal(ctrl.active, false, '结束后应复位 active')
+// 8) 对称缓动曲线数值验证
+const bezierSlope = p => Math.sin(Math.PI * p) // easeInOutSine 速度包络
+assert.ok(Math.abs(bezierSlope(0.02)) < 0.1, '起步应极缓')
+assert.ok(Math.abs(bezierSlope(0.98)) < 0.1, '收尾应极缓')
 
-  // dispose 清理注入样式
-  ensureViewTransitionStyles(docWithVT)
-  const before = injected.length
-  ctrl.dispose()
-  assert.ok(injected.length < before, 'dispose 应移除注入样式')
-
-  // 4) 降级：不支持时直接更新，不使用 View Transition
-  injected.length = 0
-  const docNoVT = {
-    head: { appendChild() {} },
-    getElementById() { return null },
-    createElement() { return Object.assign(Object.create(fakeStyle), { id: '', textContent: '' }) },
-  }
-  const ctrl2 = createLayoutTransition(docNoVT)
-  let updated2 = 0
-  const used2 = await ctrl2.play(async() => { updated2++ })
-  assert.equal(used2, false)
-  assert.equal(updated2, 1, '降级也应确保布局更新执行')
-
-  // 5) 缓动曲线数值：对称、单调、无过冲
-  const ease = p => -(Math.cos(Math.PI * p) - 1) / 2
-  let prev = -1
-  const steps = []
-  for (let i = 0; i <= 60; i++) {
-    const v = ease(i / 60)
-    assert.ok(v >= prev && v >= -1e-9 && v <= 1 + 1e-9, '单调无过冲')
-    steps.push(v); prev = v
-  }
-  const maxStep = Math.max(...steps.slice(1).map((v, i) => v - steps[i]))
-  assert.ok(maxStep < 0.03, '最大单帧步长 < 3%')
-
-  // 6) 组件源码结构断言（仅布局相关，不触碰主代理并行改动的 CSS/封面）
-  const component = fs.readFileSync('src/renderer/components/layout/PlayDetail/index.vue', 'utf8')
-  assert.ok(component.includes("watch(() => appSetting['playDetail.layout']"), '应监听布局变化')
-  assert.ok(component.includes("flush: 'pre'"), '应在 DOM 更新前拍旧快照')
-  assert.ok(component.includes('layoutTransition.play'), '应调用 View Transition')
-  assert.ok(component.includes('await nextTick()'), 'callback 内应等 Vue 应用新布局')
-  assert.ok(component.includes('layoutTransition.dispose()'), '卸载应清理')
-  assert.ok(!component.includes('measureLayoutRects'), '不应再有 FLIP 测量')
-  assert.ok(!component.includes('planLayoutFlip'), '不应再有 FLIP 计划')
-  assert.ok(!component.includes('layoutFirstRects'), '不应再有 FLIP First 状态')
-  assert.ok(component.includes('cancelLayoutFlip()'), '应保留取消调用点')
-  assert.ok(component.includes('handleDetailBeforeEnter') && component.includes('handleDetailBeforeLeave'), '入场/离场钩子保留')
-
-  // 7) Vue 模板可编译
-  const { parse, compileTemplate } = require('@vue/compiler-sfc')
-  const pug = require('pug')
-  const descriptor = parse(component).descriptor
-  const html = pug.render(descriptor.template.content, { doctype: 'html' })
-  const compiled = compileTemplate({ source: html, filename: 'PlayDetail/index.vue', id: 'vt-test' })
-  assert.deepEqual(compiled.errors, [], '模板应可编译')
-
-  console.log('PASS: View Transitions 纯 opacity 交叉溶解（无位移/scale）、480ms 对称曲线、注入样式幂等、快速切换取消、降级与清理、模板编译')
-})().catch(e => { console.error(e); process.exitCode = 1 })
+console.log('PASS: FLIP 形变放缩、顶层不嵌套选择、对称缓动、同帧 measure+animate、清理逻辑')

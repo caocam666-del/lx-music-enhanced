@@ -50,7 +50,7 @@ transition(
 <script>
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from '@common/utils/vueTools'
-import { createLayoutTransition } from './layoutFlip'
+import { measureLayoutRects, planLayoutFlip, createFlipRunner } from './layoutFlip'
 import { createArtworkRotation } from './artworkRotation'
 import { isFullscreen } from '@renderer/store'
 import {
@@ -266,12 +266,35 @@ export default {
     }
 
     /**
-     * 常规 / 两栏布局切换：View Transitions 纯 opacity 交叉溶解。
-     * 无位移、无 scale —— 像水一样渐渐流动过去，绝对无跳动/弹跳/撞墙感。
-     * cancelLayoutFlip 保留旧名，供入场/离场/卸载等调用点复用。
+     * 常规 / 两栏布局切换：自然形变 FLIP。
+     * 关键点（避免之前的"撞 / 弹跳"）：
+     *  - flush:'pre' 时先测 First（旧布局）
+     *  - nextTick 后 DOM 已是新布局，在同一帧内直接测 Last 并 animate（不再额外 rAF），
+     *    避免中间裸露一帧"新布局无变换"造成的跳变
+     *  - 只测互不嵌套的顶层块，避免双重 transform 叠加
      */
-    const layoutTransition = createLayoutTransition()
-    const cancelLayoutFlip = () => { layoutTransition.skip() }
+    const layoutFlip = createFlipRunner()
+    let layoutFirstRects = null
+    const cancelLayoutFlip = () => { layoutFlip.cancel() }
+    const playLayoutFlip = () => {
+      const first = layoutFirstRects
+      layoutFirstRects = null
+      if (!first?.size || motionReduced()) return
+      const root = containerRef.value
+      if (!root) return
+      cancelLayoutFlip()
+      const last = measureLayoutRects(root)
+      const plans = planLayoutFlip(first, last)
+      if (!plans.length) return
+      // 取消参与元素上仍在跑的入场 FLIP，避免两段 transform 覆盖
+      for (const element of first.keys()) {
+        if (typeof element?.getAnimations !== 'function') continue
+        for (const animation of element.getAnimations()) {
+          try { animation.cancel() } catch {}
+        }
+      }
+      layoutFlip.play(plans)
+    }
 
     /**
      * 方形 / 圆形封面切换：
@@ -327,15 +350,12 @@ export default {
       }
     }, { flush: 'post', immediate: true })
     watch(() => appSetting['playDetail.layout'], () => {
-      // reduced-motion：直接切换，无动画。正常情况：用 View Transition 拍新旧快照做
-      // 纯 opacity 交叉溶解；callback 内 await nextTick() 确保 Vue 已应用新布局再拍新快照。
-      if (motionReduced()) {
-        void nextTick(updateArtworkSize)
-        return
-      }
-      void layoutTransition.play(async() => {
-        await nextTick()
+      // flush:'pre' 时 DOM 尚未更新，先测量 First（旧布局）
+      layoutFirstRects = motionReduced() ? null : measureLayoutRects(containerRef.value)
+      void nextTick(() => {
         updateArtworkSize()
+        // 同帧 measure Last + animate，不包 rAF，避免中间帧裸露造成跳变
+        playLayoutFlip()
       })
     }, { flush: 'pre' })
     onMounted(() => {
@@ -348,7 +368,7 @@ export default {
       artworkResizeObserver = null
       cancelMotion()
       cancelLayoutFlip()
-      layoutTransition.dispose()
+      layoutFirstRects = null
       artworkRotation.dispose()
     })
     // 频谱容器 size = artworkSize + 72, innerR = (size/2) * innerRadiusRatio

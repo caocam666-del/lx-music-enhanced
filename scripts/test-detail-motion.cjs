@@ -97,7 +97,7 @@ assert.ok(/createArtworkRotation/.test(detailSource), 'cover rotation controlled
 assert.ok(/artworkRotation\.sync/.test(detailSource), 'cover rotation syncs on square/disc switch')
 assert.ok(/transition: border-radius 320ms/.test(detailSource), 'cover radius morphs via transition')
 assert.ok(/playEntranceStagger/.test(detailSource), 'staggered entrance implemented')
-assert.ok(/layoutTransition\.play/.test(detailSource), 'layout swap uses View Transitions crossfade')
+assert.ok(/playLayoutFlip/.test(detailSource), 'layout swap uses natural FLIP morph')
 assert.ok(/handleDetailBeforeLeave/.test(detailSource), 'reverse FLIP on leave implemented')
 
 console.log('PASS: detail motion — templates compile, SSR ok, decay monotonic ~' + run.elapsed.toFixed(2) + 's, all hooks present')

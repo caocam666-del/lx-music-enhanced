@@ -45,20 +45,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
     assert.ok(upright(cover1), '首次打开方形封面应正立')
     assert.ok(upright(cover2), '重新打开方形封面仍应正立不旋转')
 
-    // 3) View Transition crossfade
+    // 3) FLIP 形变动画（含 scale，同帧）
     const vt = await c.evaluate(`(async()=>{
-      const supported = typeof document.startViewTransition === 'function'
-      let calls = 0
-      const orig = document.startViewTransition
-      document.startViewTransition = function(cb){ calls++; return orig.call(this,cb) }
       window.lxData.updateSetting({'playDetail.layout':'split'})
+      await new Promise(r=>setTimeout(r,50))
+      const d=document.querySelector('[data-player-detail]')
+      const sels=['.main > .left','.detailFooter','.artwork']
+      const anims=sels.map(s=>d.querySelector(s)).filter(Boolean).reduce((n,e)=>n+(e.getAnimations?.().length||0),0)
+      const hasScale=sels.map(s=>d.querySelector(s)).filter(Boolean).some(e=>e.getAnimations?.().some(a=>a.effect.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('scale'))))
       await new Promise(r=>setTimeout(r,700))
-      document.startViewTransition = orig
-      return {supported, calls, split:document.querySelector('[data-player-detail]').classList.contains('splitLayout')}
+      return {anims,hasScale,split:d.classList.contains('splitLayout')}
     })()`)
-    console.log('VT', JSON.stringify(vt))
-    assert.ok(vt.supported, '环境应支持 View Transition')
-    assert.ok(vt.calls >= 1, '布局切换应触发 View Transition')
+    console.log('FLIP', JSON.stringify(vt))
+    assert.ok(vt.anims >= 2, '布局切换应触发 FLIP 动画')
+    assert.ok(vt.hasScale, '动画应含形变放缩')
     assert.ok(vt.split, '布局应切到两栏')
 
     console.log('PASS: 气泡同色源、方形封面重开不旋转、布局用 View Transition 交叉溶解')

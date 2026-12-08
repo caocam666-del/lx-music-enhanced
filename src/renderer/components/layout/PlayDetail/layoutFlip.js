@@ -1,123 +1,147 @@
 /**
- * 详情页「常规 ↔ 两栏」布局切换动画 —— View Transitions 方案。
+ * 详情页「常规 ↔ 两栏」布局切换 —— FLIP 形变过渡。
  *
- * 为什么不再用 FLIP：
- *  FLIP（无论 scale 还是 translate）本质都是「先把元素瞬移回旧位置，再滑行到新位置」。
- *  即便缓动再柔和，切换瞬间也存在一次视觉位置的突变/拉回，用户感知为「撞过去 / 弹跳」。
- *  三版迭代（translateX 淡入 → FLIP scale → FLIP translate）均未消除该观感，说明思路本身不对。
+ * 之前几版的失败根因（务必避免重蹈）：
+ *  1. View Transitions 的 opacity 快照会让半透明详情页在过渡期露出下层主界面
+ *     —— 用户反馈"背景会透明，看到主界面"，且用户明确要"形变和放缩"，crossfade 不满足。
+ *  2. FLIP 时把 .container 连同子元素一起做变换，出现双重 transform 叠加 → 视觉错乱。
+ *  3. measure 在 flush:'pre'、animate 却在 nextTick + rAF 之后，中间裸露一帧"新布局无变换"
+ *     → 用户感知为"撞一下 / 弹跳"。必须在同一帧内 measure Last 并 animate。
+ *  4. easeOutQuint 前段极快 → 弹跳感；要用对称的 easeInOutSine，起止斜率为 0。
  *
- * 为什么用 View Transitions API：
- *  浏览器在 DOM 变更前后各拍一张快照，用纯 opacity 交叉溶解（crossfade）完成过渡。
- *  没有任何元素位置的 transform/scale —— 没有位移、没有弹跳、没有撞墙，
- *  观感就是「像水一样渐渐流动过去」。
- *  Chromium 111+ 支持；Electron 40 基于 Chromium 133，完全支持。
- *
- * 时机配合（本项目关键点）：
- *  布局值由详情页按钮 updateSetting 经 IPC 回推，watch(flush:'pre') 在 DOM 更新前触发。
- *  此时调用 startViewTransition：浏览器先拍「旧布局」快照 → 执行 update callback →
- *  callback 内 await nextTick() 等 Vue 把新布局写进 DOM → 拍「新布局」快照 → 交叉溶解。
- *
- * 降级：不支持 startViewTransition 或 reduced-motion 时，直接切换（无动画，绝不跳动）。
+ * 本实现：
+ *  - 只测互不嵌套的顶层块（左栏、歌词栏、底栏、封面），避免叠加
+ *  - 同帧 measure + animate（play 在 nextTick 回调内直接调用，不再包一层 rAF）
+ *  - 保留形变与放缩（scale），但文本容器用受控权重避免文字被拉伸
+ *  - fill:'both' + onfinish 才移除，终点与自然态一致，无结束跳动
  */
 
-/** 对称 easeInOutSine：起止斜率均为 0，配合 crossfade 极其柔和。 */
+/** 对称 easeInOutSine：起止斜率 0，柔和无过冲。 */
 export const DETAIL_LAYOUT_EASE = 'cubic-bezier(.37,0,.63,1)'
-/** 过渡时长：480ms —— 足够"渐渐流动"，又不拖沓。 */
-export const DETAIL_LAYOUT_DURATION = 480
-/** 唯一 view-transition-name，避免与页面其它过渡冲突。 */
-export const DETAIL_LAYOUT_VIEW_NAME = 'detail-layout'
-
-const STYLE_ID = 'detail-layout-view-transition'
+export const DETAIL_LAYOUT_DURATION = 560
 
 /**
- * 幂等注入 View Transition 伪元素样式。
- * 用动态 style 而非改 index.vue 的样式块，避免与并行改动冲突。
- * 只用 opacity 交叉溶解，绝不使用 transform/scale —— 这是"无跳动"的根本保证。
+ * 互不嵌套的顶层块。
+ * 不选 .container（父，会与所有子元素叠加）、不同时选 .artworkStage 与 .artwork
+ * （嵌套）、不选 .meta（在 .left 内）。只取布局真正重排的四个顶层区域。
  */
-export const ensureViewTransitionStyles = (doc = document) => {
-  if (typeof doc === 'undefined' || !doc.head) return
-  if (doc.getElementById(STYLE_ID)) return
-  const style = doc.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = `
-    /* 仅详情页内容区参与过渡；root 默认过渡被禁用，侧栏/播放栏不受影响 */
-    [data-player-detail] { view-transition-name: ${DETAIL_LAYOUT_VIEW_NAME}; }
-    /* 禁用整页默认过渡，避免侧栏/播放栏被卷入闪烁 */
-    ::view-transition-old(root),
-    ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-    ::view-transition-group(${DETAIL_LAYOUT_VIEW_NAME}) { animation-duration: ${DETAIL_LAYOUT_DURATION}ms; }
-    ::view-transition-image-pair(${DETAIL_LAYOUT_VIEW_NAME}) { isolation: auto; }
-    /* 纯 opacity 交叉溶解，无位移无缩放：水般交融，零跳动 */
-    ::view-transition-old(${DETAIL_LAYOUT_VIEW_NAME}) {
-      animation: ${DETAIL_LAYOUT_DURATION}ms ${DETAIL_LAYOUT_EASE} both detail-layout-vt-out;
+export const LAYOUT_FLIP_SELECTORS = [
+  '.main > .left',
+  '[data-detail-pane]',
+  '.detailFooter',
+  '.artwork',
+]
+
+const toRect = rect => ({
+  left: rect.left,
+  top: rect.top,
+  width: rect.width,
+  height: rect.height,
+})
+
+export const measureLayoutRects = (root, selectors = LAYOUT_FLIP_SELECTORS) => {
+  const rects = new Map()
+  if (!root || typeof root.querySelector !== 'function') return rects
+  for (const selector of selectors) {
+    let element = null
+    try {
+      element = typeof root.matches === 'function' && root.matches(selector)
+        ? root
+        : root.querySelector(selector)
+    } catch {
+      continue
     }
-    ::view-transition-new(${DETAIL_LAYOUT_VIEW_NAME}) {
-      animation: ${DETAIL_LAYOUT_DURATION}ms ${DETAIL_LAYOUT_EASE} both detail-layout-vt-in;
-    }
-    @keyframes detail-layout-vt-out { from { opacity: 1; } to { opacity: 0; } }
-    @keyframes detail-layout-vt-in { from { opacity: 0; } to { opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) {
-      ::view-transition-group(${DETAIL_LAYOUT_VIEW_NAME}),
-      ::view-transition-old(${DETAIL_LAYOUT_VIEW_NAME}),
-      ::view-transition-new(${DETAIL_LAYOUT_VIEW_NAME}) { animation: none !important; }
-    }
-  `
-  doc.head.appendChild(style)
+    if (!element || rects.has(element)) continue
+    if (typeof element.getBoundingClientRect !== 'function') continue
+    const rect = element.getBoundingClientRect()
+    if (!rect || (!rect.width && !rect.height)) continue
+    rects.set(element, toRect(rect))
+  }
+  return rects
 }
 
-/** 环境是否支持 View Transitions。 */
-export const supportsViewTransition = (doc = document) =>
-  typeof doc !== 'undefined' && typeof doc.startViewTransition === 'function'
+/** 反算 FLIP 位移与缩放；几乎无变化时返回 null（避免无谓动画）。 */
+export const computeFlip = (first, last, epsilon = 0.5) => {
+  if (!first || !last || !last.width || !last.height) return null
+  const dx = first.left - last.left
+  const dy = first.top - last.top
+  const sx = first.width / last.width
+  const sy = first.height / last.height
+  if (Math.abs(dx) < epsilon && Math.abs(dy) < epsilon &&
+      Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return null
+  return { dx, dy, sx, sy }
+}
 
 /**
- * 创建布局过渡控制器。
- * play(update) 启动一次过渡；update 必须是一个在内部完成 DOM 更新的 async 函数。
- * skip() 取消进行中的过渡（快速连续切换 / 入场离场冲突时使用）。
- * dispose() 移除注入的样式。
+ * 形变权重：封面完整缩放（形状变化是用户要的"形变放缩"）；
+ * 文本/控制容器弱化缩放（只保留位置变化为主），避免文字在 560ms 内被拉伸得难看。
  */
-export const createLayoutTransition = (doc = document) => {
-  let current = null
+export const flipScaleWeight = element => {
+  const className = typeof element?.className === 'string' ? element.className : ''
+  return /artwork/i.test(className) ? 1 : 0.35
+}
 
-  const skip = () => {
-    if (current && typeof current.skipTransition === 'function') {
-      try { current.skipTransition() } catch { /* 已结束 */ }
-    }
-    current = null
+export const buildFlipKeyframes = (flip, { scaleWeight = 1 } = {}) => {
+  const sx = 1 + (flip.sx - 1) * scaleWeight
+  const sy = 1 + (flip.sy - 1) * scaleWeight
+  return [
+    {
+      transformOrigin: 'top left',
+      transform: `translate(${flip.dx}px, ${flip.dy}px) scale(${sx}, ${sy})`,
+    },
+    { transformOrigin: 'top left', transform: 'translate(0px, 0px) scale(1, 1)' },
+  ]
+}
+
+export const planLayoutFlip = (firstRects, lastRects, options = {}) => {
+  const plans = []
+  if (!firstRects || !lastRects) return plans
+  for (const [element, first] of firstRects) {
+    const last = lastRects.get(element)
+    const flip = computeFlip(first, last)
+    if (!flip) continue
+    plans.push({
+      element,
+      flip,
+      keyframes: buildFlipKeyframes(flip, {
+        scaleWeight: options.scaleWeight
+          ? options.scaleWeight(element, flip)
+          : flipScaleWeight(element),
+      }),
+      options: {
+        duration: options.duration ?? DETAIL_LAYOUT_DURATION,
+        easing: options.easing ?? DETAIL_LAYOUT_EASE,
+        fill: 'both',
+      },
+    })
   }
+  return plans
+}
 
-  const play = async(update) => {
-    if (!supportsViewTransition(doc)) {
-      // 降级：不支持则只执行更新（直接切换，无动画、无跳动）
-      await update()
-      return false
-    }
-    ensureViewTransitionStyles(doc)
-    skip() // 快速连续切换：先结束上一批
-    try {
-      const transition = doc.startViewTransition(async() => {
-        await update()
-      })
-      current = transition
-      const done = () => { if (current === transition) current = null }
-      if (transition.finished && typeof transition.finished.then === 'function') {
-        transition.finished.then(done, done)
+/** 动画登记 / 统一取消器。 */
+export const createFlipRunner = () => {
+  let animations = []
+  return {
+    get size() { return animations.length },
+    cancel() {
+      for (const animation of animations) {
+        try { animation.cancel() } catch { /* 已结束 */ }
       }
-      return true
-    } catch {
-      // 极端情况下 API 抛错：退回直接更新，保证布局一定切换成功
-      current = null
-      await update()
-      return false
-    }
+      animations = []
+    },
+    play(plans) {
+      for (const plan of plans) {
+        if (typeof plan.element?.animate !== 'function') continue
+        const animation = plan.element.animate(plan.keyframes, plan.options)
+        animations.push(animation)
+        const release = () => {
+          const index = animations.indexOf(animation)
+          if (index > -1) animations.splice(index, 1)
+        }
+        animation.onfinish = release
+        animation.oncancel = release
+      }
+      return animations.length
+    },
   }
-
-  const dispose = () => {
-    skip()
-    if (typeof doc !== 'undefined' && doc.head) {
-      const style = doc.getElementById?.(STYLE_ID)
-      if (style) style.remove()
-    }
-  }
-
-  return { play, skip, dispose, get active() { return !!current } }
 }
