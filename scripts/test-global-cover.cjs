@@ -19,11 +19,18 @@ assert.deepEqual([...api.mixCoverAccent(base, [140, 140, 140], 'strong')], base)
 const soft = api.mixCoverAccent(base, cover, 'soft')
 const strong = api.mixCoverAccent(base, cover, 'strong')
 const distance = color => Math.hypot(...color.map((channel, index) => channel - base[index]))
-assert.ok(distance(strong) > distance(soft), '60% mode should shift hue further than 35% mode')
+assert.ok(distance(strong) > distance(soft), 'strong 模式应比 soft 偏移更多色相')
 const hue = ([r,g,b]) => { r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;if(!delta)return 0;return ((max===r?(g-b)/delta+(g<b?6:0):max===g?(b-r)/delta+2:(r-g)/delta+4)/6)%1 }
 const delta = (a,b) => ((b-a+1.5)%1)-.5
-assert.ok(Math.abs(delta(hue(base),hue(soft))/delta(hue(base),hue(cover))-.35)<.01)
-assert.ok(Math.abs(delta(hue(base),hue(strong))/delta(hue(base),hue(cover))-.6)<.01)
+// 鲜艳封面色（通常来自流光背景调色板）：色相主导，soft 0.66 / strong 0.88
+assert.ok(Math.abs(delta(hue(base),hue(soft))/delta(hue(base),hue(cover))-.66)<.01, '鲜艳色 soft 权重应为 0.66')
+assert.ok(Math.abs(delta(hue(base),hue(strong))/delta(hue(base),hue(cover))-.88)<.01, '鲜艳色 strong 权重应为 0.88')
+// 低饱和封面色：保持原有的克制混色 soft 0.35 / strong 0.6
+const mutedCover = [160, 110, 120]
+const mutedSoft = api.mixCoverAccent(base, mutedCover, 'soft')
+const mutedStrong = api.mixCoverAccent(base, mutedCover, 'strong')
+assert.ok(Math.abs(delta(hue(base),hue(mutedSoft))/delta(hue(base),hue(mutedCover))-.35)<.01, '低饱和 soft 权重应为 0.35')
+assert.ok(Math.abs(delta(hue(base),hue(mutedStrong))/delta(hue(base),hue(mutedCover))-.6)<.01, '低饱和 strong 权重应为 0.6')
 const properties = api.buildCoverProperties(strong, 'strong', false)
 const originalPalette = themeUtils.createThemeColors('rgb(40, 100, 180)', undefined, false, false)
 for (const key of Object.keys(originalPalette).filter(key => key.startsWith('--color-primary') || key === '--color-theme')) assert.ok(key in properties, key)

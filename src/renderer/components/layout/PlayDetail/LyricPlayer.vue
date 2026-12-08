@@ -337,6 +337,8 @@ export default {
     .font-lrc {
       // Luminous Harmonic: 封面取色模式近白、主题模式回退主题文字色（蒙层压暗背景下始终清晰）
       color: var(--detail-font-bright, var(--color-font));
+      // 当前行切换时光效平滑过渡到新行（跟随感），不做硬切
+      transition: text-shadow .45s ease;
     }
     .line-content {
       position: relative;
@@ -399,24 +401,24 @@ export default {
         color: var(--detail-accent-bright, var(--detail-accent-color, var(--color-primary)));
         font-weight: 600;
       }
-      // Luminous Harmonic: 当前播放行「扩散光效跟随」——
-      // 背景径向光晕 + 文字外发光，随 .active 切换到新行时平滑过渡（跟随感），
-      // 并做极缓的呼吸缩放，让高亮像光一样在行间流动，而不是生硬切换。
-      &.line-mode.active, &.font-mode.active {
-        background-image: radial-gradient(
-          ellipse 68% 120% at 50% 52%,
-          color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 26%, transparent) 0%,
-          color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 10%, transparent) 46%,
-          transparent 78%
-        );
-        // 呼吸只动 box-shadow —— 行内样式会设置 opacity/transform/filter，
-        // 动画若用这些属性会被行内样式压制，故避开。
-        animation: lyric-glow-breathe 3.6s ease-in-out infinite;
-      }
+      // Luminous Harmonic: 当前播放行「字形轮廓发光跟随」——
+      // 只用 text-shadow（贴合每个字的笔画轮廓），不要背景框/矩形光晕：
+      // 光效随 .active 换行时平滑过渡（跟随感），并做极缓的呼吸。
       &.line-mode.active .font-lrc, &.font-mode.active .font-lrc {
         text-shadow:
-          0 0 10px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 60%, transparent),
-          0 0 26px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 34%, transparent);
+          0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 72%, transparent),
+          0 0 16px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 46%, transparent),
+          0 0 32px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 24%, transparent);
+        animation: lyric-glyph-glow 3.6s ease-in-out infinite;
+      }
+      // 逐字模式下文字在 span 上（背景裁剪填充），把发光也落到 span 上，
+      // 保证每个字都有自己的轮廓光，而不是整行一块光。
+      &.font-mode.active .font-lrc > span {
+        text-shadow:
+          0 0 6px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 72%, transparent),
+          0 0 16px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 46%, transparent),
+          0 0 32px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 24%, transparent);
+        animation: lyric-glyph-glow 3.6s ease-in-out infinite;
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;
@@ -601,26 +603,34 @@ export default {
   height: 70%;
 }
 
-// Luminous Harmonic: 当前行光晕呼吸（极缓，不抢歌词滚动节奏）
-// 只动 box-shadow：行内样式设置了 opacity/transform/filter，动画用这些会被压制。
-@keyframes lyric-glow-breathe {
+// Luminous Harmonic: 当前行字形发光呼吸（极缓，不抢歌词滚动节奏）
+// 只动 text-shadow：光效贴合笔画轮廓；行内样式只设 opacity/transform/filter，不冲突。
+@keyframes lyric-glyph-glow {
   0%, 100% {
-    box-shadow: 0 0 20px -10px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 40%, transparent);
+    text-shadow:
+      0 0 5px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent),
+      0 0 13px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 34%, transparent),
+      0 0 26px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 16%, transparent);
   }
   50% {
-    box-shadow: 0 0 34px -4px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 62%, transparent);
+    text-shadow:
+      0 0 8px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 82%, transparent),
+      0 0 20px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 52%, transparent),
+      0 0 38px color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 30%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lyric :global(.line-content) { transition: none; }
   .lyric :global(.font-lrc > span) { transform: none !important; filter: none !important; }
-  .lyric :global(.line-content.active) { animation: none !important; }
+  .lyric :global(.font-lrc) { animation: none !important; }
+  .lyric :global(.font-lrc > span) { animation: none !important; }
 }
 :global(.disableAnimation) .lyric {
   :global(.line-content) { transition: none; }
   :global(.font-lrc > span) { transform: none !important; filter: none !important; }
-  :global(.line-content.active) { animation: none !important; }
+  :global(.font-lrc) { animation: none !important; }
+  :global(.font-lrc > span) { animation: none !important; }
 }
 :global(.splitLayout) .right {
   padding: 24px 2vw;

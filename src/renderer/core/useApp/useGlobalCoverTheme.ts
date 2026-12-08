@@ -1,8 +1,9 @@
 import { onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 import { themeId, themeShouldUseDarkColors } from '@renderer/store'
-import { coverAccent, musicInfo } from '@renderer/store/player/state'
+import { coverAccent, coverPalette, musicInfo } from '@renderer/store/player/state'
 import { createCoverThemeController, parseThemeRgb, type CoverColorMode } from '@renderer/utils/globalCoverTheme'
+import { pickFlowAccent } from '@renderer/utils/detailAccent'
 
 export default () => {
   let controllers: Array<ReturnType<typeof createCoverThemeController>> = []
@@ -10,7 +11,11 @@ export default () => {
   const update = () => {
     // No artwork means no cover-derived recoloring; retain the selected theme.
     const mode: CoverColorMode = musicInfo.pic ? (appSetting['common.globalCoverColor'] ?? 'off') : 'off'
-    for (const controller of controllers) controller.update(mode, coverAccent.value)
+    // 优先用详情页「流光背景」同一套调色板里最鲜艳的一色，
+    // 这样主界面强调色与详情页流光背景观感一致（用户反馈此前两者无关）。
+    const flow = pickFlowAccent(coverPalette.value)
+    const coverValue = flow ? `rgb(${flow.join(', ')})` : coverAccent.value
+    for (const controller of controllers) controller.update(mode, coverValue)
   }
   onMounted(() => {
     // Cover tint applies to both the main pane and the playback bar (#player is a
@@ -50,6 +55,8 @@ export default () => {
     () => appSetting['common.isShowAnimation'],
     () => musicInfo.pic,
     coverAccent,
+    // 流光调色板变化（换歌/重新取色）时同步刷新主界面强调色
+    coverPalette,
     themeId,
     themeShouldUseDarkColors,
   ], update, { flush: 'post' })

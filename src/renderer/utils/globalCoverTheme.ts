@@ -36,7 +36,13 @@ const fromHsl = ([hue, saturation, light]: ColorTriple): ColorTriple => {
 export const mixCoverAccent = (base: ColorTriple, cover: ColorTriple, mode: CoverColorMode): ColorTriple => {
   const [bh, bs, bl] = toHsl(base); const [ch, cs, cl] = toHsl(cover)
   if (mode === 'off' || cs < 0.12) return [...base]
-  const weight = mode === 'strong' ? 0.6 : 0.35
+  // 鲜艳的封面色（通常取自详情页流光背景的调色板）应主导色相，
+  // 让主界面强调色与流光背景观感一致；低饱和封面仍用较小的权重，
+  // 保持与主题色的协调，不会突然整屏换色。
+  const vivid = cs >= 0.34
+  const weight = vivid
+    ? (mode === 'strong' ? 0.88 : 0.66)
+    : (mode === 'strong' ? 0.6 : 0.35)
   // Shortest hue arc avoids muddy RGB interpolation between distant hues.
   const hueDelta = ((ch - bh + 1.5) % 1) - 0.5
   const hue = (bh + hueDelta * weight + 1) % 1

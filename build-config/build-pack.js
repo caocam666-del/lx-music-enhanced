@@ -96,6 +96,8 @@ const winOptions = {
     installerHeader: './resources/installerHeader.bmp',
     installerSidebar: './resources/installerSidebar.bmp',
     uninstallerSidebar: './resources/uninstallerSidebar.bmp',
+    // 品牌化欢迎页 / 完成页 / 卸载页 + 深色向导配色
+    include: './resources/installer-ui.nsh',
     deleteAppDataOnUninstall: false,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
