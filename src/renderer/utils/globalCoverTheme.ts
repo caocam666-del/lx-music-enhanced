@@ -100,8 +100,9 @@ export const windowControlSurfaceNearBackground = (accent: ColorTriple | null, b
   const ratio = Math.max(whiteContrast, darkContrast)
   return {
     tinted: !!accent,
-    surface: `rgb(${surface.join(' ')} / .86)`,
-    stroke: `rgb(${ink.join(' ')} / .22)`,
+    // 透明磨砂玻璃：低不透明度让真实背景透出，颜色只做轻微倾向
+    surface: `rgb(${surface.join(' ')} / .34)`,
+    stroke: `rgb(${ink.join(' ')} / .12)`,
     ink: ink === white ? '#ffffff' : '#111318',
     contrast: ratio,
     deltaFromBackground: contrast(surface, base),

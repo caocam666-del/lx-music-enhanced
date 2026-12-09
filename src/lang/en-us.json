@@ -970,7 +970,7 @@
   "ui_statistics_recent": "Recently played",
   "ui_statistics_no_record": "No playback history yet. Statistics start automatically once you play something.",
   "setting__global_cover_color": "Global cover color",
-  "setting__global_cover_color_tip": "Extract a soft accent from the current artwork and apply it to main-window buttons, accents, background glow and text hierarchy. Turn off to follow the theme exactly.",
+  "setting__global_cover_color_tip": "Extract an accent from the current artwork and apply it consistently to the main window, playback bar, detail background, lyric highlight and all controls. Turn off to follow the theme everywhere.",
   "setting__global_cover_color_off": "Off",
   "setting__global_cover_color_soft": "Soft",
   "setting__global_cover_color_strong": "Vivid",
@@ -988,5 +988,14 @@
   "user_api__check_result": "Result: {success} succeeded, {failed} failed",
   "user_api__checking": "Checking {current}/{total}: {name}",
   "setting__play_detail_wave_progress": "Waveform progress bar",
-  "setting__play_detail_wave_progress_tip": "Turn off to restore a straight progress bar in the detail view. Shared with the main play bar."
+  "setting__play_detail_wave_progress_tip": "Turn off to restore a straight progress bar in the detail view. Shared with the main play bar.",
+  "lyric_fab__open": "Lyric settings",
+  "lyric_fab__translate": "Toggle translation",
+  "lyric_fab__blur": "Toggle lyric blur",
+  "lyric_fab__align": "Lyric alignment",
+  "lyric_fab__fontsize": "Lyric font size",
+  "lyric_fab__fontweight": "Lyric font weight",
+  "lyric_fab__offset": "Lyric offset",
+  "lyric_fab__collapse": "Collapse lyric settings",
+  "lyric_fab__left_plus": "Left click to increase, right click to decrease"
 }

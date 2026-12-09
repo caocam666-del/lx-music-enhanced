@@ -21,13 +21,13 @@ const createAnimation = (dom, duration, isVertical, easing = 'linear') => new wi
 },
 ), document.timeline)
 
-// Luminous Harmonic: 逐字动效 (对标 Pure-music LyricsLinePainter) —
-// 抛物线包络上抬 + 中段 accent 辉光(起止归零), 等效其"逐字缩放辉光分档"的 CSS 近似;
-// 与填充动画分离: 填充保持 linear 逐字推进, 动效层只管 transform/filter
+// Luminous Harmonic: 逐字动效 — 跟随每个字时长与进度的轻微上抬（抛物线包络，
+// 起止归零）。不做持续 drop-shadow/text-shadow：那会把字形晕开显模糊，用户要的是
+// "加强字体"——高亮由连续的 background-size 渐变填充（同步逐字进度）+ 字重表达。
 const createFxAnimation = (dom, duration) => new window.Animation(new window.KeyframeEffect(dom, [
-  { transform: 'translateY(0)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))', offset: 0, easing: 'ease-out' },
-  { transform: 'translateY(-0.04em)', filter: 'drop-shadow(0 0 .1em var(--detail-accent-color, rgb(0 0 0 / 0)))', offset: 0.5, easing: 'ease-in-out' },
-  { transform: 'translateY(0)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))', offset: 1 },
+  { transform: 'translateY(0)', offset: 0, easing: 'ease-out' },
+  { transform: 'translateY(-0.04em)', offset: 0.5, easing: 'ease-in-out' },
+  { transform: 'translateY(0)', offset: 1 },
 ], {
   duration,
   fill: 'both',

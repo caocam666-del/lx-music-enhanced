@@ -357,6 +357,8 @@ declare global {
        * 播放详情页-歌词字体大小
        */
       'playDetail.style.fontSize': number
+      /** 详情页歌词字重（300-900，步进100） */
+      'playDetail.style.fontWeight': number
 
       /**
        * 播放详情页-歌词对齐方式

@@ -77,13 +77,13 @@ const fullscreenExit = () => {
   z-index: 30;
   -webkit-app-region: no-drag;
   --window-control-ink: #fff;
-  --window-control-surface: rgb(17 23 34 / .68);
-  --window-control-stroke: rgb(255 255 255 / .25);
+  --window-control-surface: rgb(255 255 255 / .10);
+  --window-control-stroke: rgb(255 255 255 / .10);
 }
 .theme {
   --window-control-ink: var(--color-font);
-  --window-control-surface: color-mix(in srgb, var(--color-content-background) 90%, transparent);
-  --window-control-stroke: color-mix(in srgb, var(--color-font) 22%, transparent);
+  --window-control-surface: color-mix(in srgb, var(--color-content-background) 34%, transparent);
+  --window-control-stroke: color-mix(in srgb, var(--color-font) 12%, transparent);
 }
 .revealEdge { position: absolute; inset: 0 0 auto; height: 12px; -webkit-app-region: no-drag; }
 .blankSpace { position: absolute; top: 8px; bottom: 0; left: 180px; right: 180px; -webkit-app-region: drag; }
@@ -99,8 +99,9 @@ const fullscreenExit = () => {
   border: 1px solid var(--window-control-stroke);
   border-radius: 12px;
   background: var(--window-control-surface);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 3px 12px rgb(0 0 0 / .16);
+  backdrop-filter: blur(20px) saturate(1.2);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06);
   opacity: 1;
   transform: none;
   transition: opacity .16s ease, transform .16s ease;

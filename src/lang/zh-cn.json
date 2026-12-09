@@ -970,7 +970,7 @@
   "ui_statistics_recent": "最近播放",
   "ui_statistics_no_record": "暂无播放记录，开始听歌后这里会自动统计。",
   "setting__global_cover_color": "全局封面取色",
-  "setting__global_cover_color_tip": "从当前歌曲封面提取柔和主色，并应用到主界面按钮、强调色、背景光晕与文字层级；关闭后完全跟随主题。",
+  "setting__global_cover_color_tip": "从当前歌曲封面提取主色，统一应用到主界面、播放栏、详情页背景、歌词高亮与所有功能按钮；关闭后全部跟随主题。",
   "setting__global_cover_color_off": "关闭",
   "setting__global_cover_color_soft": "轻柔",
   "setting__global_cover_color_strong": "鲜明",
@@ -988,5 +988,14 @@
   "user_api__check_result": "检测结果：成功 {success} 个，失败 {failed} 个",
   "user_api__checking": "正在检测 {current}/{total}：{name}",
   "setting__play_detail_wave_progress": "详情页波浪进度条",
-  "setting__play_detail_wave_progress_tip": "关闭后详情页进度条恢复为直线。此开关与主播放栏共用，一处设置同时生效。"
+  "setting__play_detail_wave_progress_tip": "关闭后详情页进度条恢复为直线。此开关与主播放栏共用，一处设置同时生效。",
+  "lyric_fab__open": "歌词设置",
+  "lyric_fab__translate": "歌词翻译开关",
+  "lyric_fab__blur": "歌词模糊开关",
+  "lyric_fab__align": "歌词对齐方向",
+  "lyric_fab__fontsize": "歌词字号",
+  "lyric_fab__fontweight": "歌词字重",
+  "lyric_fab__offset": "歌词偏移",
+  "lyric_fab__collapse": "收起歌词设置",
+  "lyric_fab__left_plus": "左键增加，右键减小"
 }

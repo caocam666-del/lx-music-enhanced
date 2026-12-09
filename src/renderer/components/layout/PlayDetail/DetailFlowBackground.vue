@@ -6,7 +6,7 @@
 import { ref, watch, onMounted, onBeforeUnmount } from '@common/utils/vueTools'
 import { getAnalyser } from '@renderer/plugins/player'
 import { parseRgbTriple } from '@renderer/utils/detailAccent'
-import { getFlowFields, liftFieldColor, measureBands, smoothLevel } from './flowField'
+import { getFlowFields, liftFieldColor, measureBands, smoothLevel, clamp01 } from './flowField'
 
 const props = defineProps({
   cover: { type: String, default: '' },
@@ -105,24 +105,39 @@ const draw = (now) => {
   // the field; the whole canvas never flashes to a different exposure.
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
-  ctx.fillStyle = rgb(mix([26, 30, 44], fieldColors[0], 0.55))
+  // 静止态基底更暗，给鼓点留出提亮空间（之前 0.55 已经接近满亮度，律动看不出）
+  ctx.fillStyle = rgb(mix([18, 22, 34], fieldColors[0], 0.38))
   ctx.fillRect(0, 0, w, h)
   const fields = getFlowFields(phase, bass, energy)
   fields.forEach(({ x, y, radius, alpha, highlight }, i) => {
     const color = fieldColors[i % fieldColors.length]
     const field = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, Math.max(w, h) * radius)
-    field.addColorStop(0, rgb(mix(color, [235, 240, 255], highlight), alpha))
-    field.addColorStop(0.42, rgb(color, alpha * 0.76))
+    // 鼓点时色斑中心推向近白，形成明确"光斑"而非均匀色块
+    field.addColorStop(0, rgb(mix(color, [255, 255, 255], highlight), alpha))
+    field.addColorStop(0.2, rgb(mix(color, [240, 245, 255], highlight * 0.6), alpha * 0.9))
+    field.addColorStop(0.55, rgb(color, alpha * 0.5))
     field.addColorStop(1, rgb(color, 0))
     ctx.fillStyle = field
     ctx.fillRect(0, 0, w, h)
   })
-  // One broad pearl-like highlight follows the middle-band envelope. Screen
-  // blending preserves dark palette identity while giving depth to light covers.
+  // 鼓点闪光：用 screen 叠加，只在强拍出现，明显但不闪跳（由 bass 包络平滑驱动）
+  const flash = clamp01((bass - 0.34) / 0.66)
+  if (flash > 0.01) {
+    ctx.globalCompositeOperation = 'screen'
+    const fx = (0.5 + Math.sin(phase * 0.21) * 0.12) * w
+    const fy = (0.48 + Math.cos(phase * 0.17) * 0.1) * h
+    const glow = ctx.createRadialGradient(fx, fy, 0, fx, fy, Math.max(w, h) * (0.28 + flash * 0.44))
+    glow.addColorStop(0, rgb(mix(colors[0], [255, 250, 242], 0.5), flash * 0.4))
+    glow.addColorStop(1, rgb(colors[0], 0))
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, w, h)
+    ctx.globalCompositeOperation = 'source-over'
+  }
+  // 中部高光：随 body/energy 增强，鼓点时更亮
   const lightX = (0.5 + Math.sin(phase * 0.29) * 0.30) * w
   const lightY = (0.45 + Math.cos(phase * 0.23) * 0.27) * h
-  const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.35 + body * 0.22 + energy * 0.08))
-  light.addColorStop(0, rgb(mix(colors[1], [245, 238, 255], 0.5), Math.min(0.34, 0.14 + body * 0.22)))
+  const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.3 + body * 0.26 + energy * 0.12))
+  light.addColorStop(0, rgb(mix(colors[1], [255, 250, 255], 0.42 + energy * 0.28), Math.min(0.5, 0.1 + body * 0.3 + energy * 0.22)))
   light.addColorStop(1, rgb(colors[1], 0))
   ctx.globalCompositeOperation = 'screen'
   ctx.fillStyle = light
@@ -167,6 +182,9 @@ const tick = (now) => {
       try {
         analyser ??= getAnalyser()
         if (analyser) {
+          // 默认 smoothingTimeConstant=0.8 会把鼓点抹平；降到 0.6 保留瞬态，
+          // 再由 attack/release 平滑，既有"打击感"又不闪跳。
+          analyser.smoothingTimeConstant = 0.6
           if (bins?.length !== analyser.frequencyBinCount) bins = new Uint8Array(analyser.frequencyBinCount)
           analyser.getByteFrequencyData(bins)
           levels = measureBands(bins, analyser.context.sampleRate)

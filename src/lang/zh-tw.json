@@ -967,7 +967,7 @@
   "ui_statistics_recent": "最近播放",
   "ui_statistics_no_record": "暫無播放記錄，開始聽歌後這裡會自動統計。",
   "setting__global_cover_color": "全域封面取色",
-  "setting__global_cover_color_tip": "從目前歌曲封面擷取柔和主色，套用到主介面按鈕、強調色、背景光暈與文字層級；關閉後完全跟隨主題。",
+  "setting__global_cover_color_tip": "從目前歌曲封面擷取主色，統一套用到主介面、播放列、詳情頁背景、歌詞高亮與所有功能按鈕；關閉後全部跟隨主題。",
   "setting__global_cover_color_off": "關閉",
   "setting__global_cover_color_soft": "柔和",
   "setting__global_cover_color_strong": "鮮明",
@@ -985,5 +985,14 @@
   "user_api__check_result": "檢測結果：成功 {success} 個，失敗 {failed} 個",
   "user_api__checking": "正在檢測 {current}/{total}：{name}",
   "setting__play_detail_wave_progress": "詳細頁波浪進度條",
-  "setting__play_detail_wave_progress_tip": "關閉後詳細頁進度條恢復為直線。此開關與主播放列共用，一處設定同時生效。"
+  "setting__play_detail_wave_progress_tip": "關閉後詳細頁進度條恢復為直線。此開關與主播放列共用，一處設定同時生效。",
+  "lyric_fab__open": "歌詞設定",
+  "lyric_fab__translate": "歌詞翻譯開關",
+  "lyric_fab__blur": "歌詞模糊開關",
+  "lyric_fab__align": "歌詞對齊方向",
+  "lyric_fab__fontsize": "歌詞字級",
+  "lyric_fab__fontweight": "歌詞字重",
+  "lyric_fab__offset": "歌詞偏移",
+  "lyric_fab__collapse": "收起歌詞設定",
+  "lyric_fab__left_plus": "左鍵增加，右鍵減小"
 }

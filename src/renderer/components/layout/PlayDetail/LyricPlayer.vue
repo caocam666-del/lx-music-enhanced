@@ -1,5 +1,5 @@
 <template>
-  <div data-detail-pane :class="['right', $style.right]" :style="paneStyle">
+  <div data-detail-pane :class="['right', $style.right]" :style="paneStyle" @mouseenter="lyricsHovered = true" @mouseleave="lyricsHovered = false">
     <transition mode="out-in" enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" @after-enter="handleLyricTransitionEnter">
       <div
         v-if="hasLyric"
@@ -47,6 +47,7 @@
     <base-btn v-if="isStopScroll && !isShowLrcSelectContent" :class="$style.followBtn" aria-label="回到当前歌词" title="回到当前歌词" @click="handleReturnCurrentLyric">
       <svg viewBox="0 0 451.847 451.847" aria-hidden="true"><use xlink:href="#icon-down" /></svg>
     </base-btn>
+    <LyricSettingsFab :lyrics-hovered="lyricsHovered && !isShowLrcSelectContent" :accent="fabAccent" @open-offset="openOffsetMenu" />
   </div>
 </template>
 
@@ -68,6 +69,7 @@ import {
 import { onMounted, onBeforeUnmount, computed, reactive, ref, nextTick, watch } from '@common/utils/vueTools'
 import useLyric from '@renderer/utils/compositions/useLyric'
 import LyricMenu from './components/LyricMenu.vue'
+import LyricSettingsFab from './components/LyricSettingsFab.vue'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 import { setLyricOffset } from '@renderer/core/lyric'
 import useSelectAllLrc from './useSelectAllLrc'
@@ -75,6 +77,7 @@ import useSelectAllLrc from './useSelectAllLrc'
 export default {
   components: {
     LyricMenu,
+    LyricSettingsFab,
   },
   setup() {
     const isSplitLayout = computed(() => appSetting['playDetail.layout'] === 'split')
@@ -187,6 +190,18 @@ export default {
       setLyricOffset(offset)
     }
 
+    // Luminous Harmonic: 歌词设置浮层 — 鼠标移入歌词区显示，移开收起
+    const lyricsHovered = ref(false)
+    const fabAccent = computed(() => {
+      const detail = document.querySelector('[data-player-detail]')
+      return detail ? getComputedStyle(detail).getPropertyValue('--detail-accent-bright').trim() : ''
+    })
+    const openOffsetMenu = event => {
+      lyricMenuXY.x = event?.clientX ?? 0
+      lyricMenuXY.y = event?.clientY ?? 0
+      lyricMenuVisible.value = true
+    }
+
     const lrcStyles = computed(() => {
       return {
         textAlign: appSetting['playDetail.style.align'],
@@ -216,6 +231,7 @@ export default {
     const paneStyle = computed(() => ({
       ...lrcFontSize.value,
       fontFamily: 'var(--app-font, inherit)',
+      '--detail-lyric-weight': String(appSetting['playDetail.style.fontWeight'] || 600),
     }))
     // 字号变化会改变每行实际高度，滚动锚点必须按新尺寸重新计算
     watch(() => appSetting['playDetail.translationFontScale'], () => {
@@ -287,6 +303,9 @@ export default {
       handleShowLyricMenu,
       handleUpdateLyric,
       lyricInfo,
+      lyricsHovered,
+      fabAccent,
+      openOffsetMenu,
     }
   },
   methods: {
@@ -361,7 +380,7 @@ export default {
     .line-content {
       position: relative;
       line-height: 1.48;
-      font-weight: 600;
+      font-weight: var(--detail-lyric-weight, 600);
       letter-spacing: -.015em;
       padding: calc(var(--playDetail-lrc-font-size, 16px) * .48) 16px;
       overflow-wrap: break-word;
@@ -432,15 +451,12 @@ export default {
           0 0 16px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
         animation: lyric-glyph-glow 3.6s ease-in-out infinite;
       }
-      // 逐字模式：只对已唱 span（.sung）发光。
-      // 关键修复：filter:drop-shadow 对 background-clip:text 的 inline span 无效，
-      // 改用 text-shadow —— 它基于字形绘制，对透明填充的渐变文字同样生效；
-      // 未唱 span 无 .sung，不发光。用独立发光变量避免嵌套 color-mix 解析失败。
-      &.font-mode.active > .line > .font-lrc > span.sung {
-        text-shadow:
-          0 0 3px var(--detail-lyric-glow-1, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 90%, transparent)),
-          0 0 8px var(--detail-lyric-glow-2, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 58%, transparent)),
-          0 0 16px var(--detail-lyric-glow-3, color-mix(in srgb, var(--detail-accent-bright, var(--color-primary)) 32%, transparent));
+      // Luminous Harmonic: 逐字模式高亮 = 引擎的 background-size 连续动画（0→100%，
+      // linear，逐字时长）驱动的渐变填充 —— 天然与逐字进度同步、丝滑，不做离散
+      // 的 text-shadow（会一个字一个字"蹦"出来，且 text-shadow 会把字形晕开显模糊）。
+      // "加强字体"靠：更亮的强调色填充 + 字重提升 + 引擎自带 FX 微上抬辉光。
+      &.font-mode.active > .line > .font-lrc {
+        font-weight: 700;
       }
       &.font-mode .extended .font-lrc {
         transition: @transition-slow;

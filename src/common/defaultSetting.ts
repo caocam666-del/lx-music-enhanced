@@ -88,6 +88,7 @@ const defaultSetting: LX.AppSetting = {
   // Luminous Harmonic: 歌词模糊化 — true=已播放/未播放歌词带上下渐隐+柔影效果, false=清晰去模糊
   'playDetail.isLyricBlur': true,
   'playDetail.style.fontSize': 140,
+  'playDetail.style.fontWeight': 600,
   'playDetail.style.align': 'center',
   // Luminous Harmonic: 歌词高亮模式 — true=逐字 (字级别渐变高亮), false=逐行 (整行变色)
   'playDetail.style.lrcFontMode': true,

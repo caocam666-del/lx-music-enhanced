@@ -73,6 +73,7 @@ const play: Key[] = [
   'playDetail.windowControls',
   'playDetail.style.align',
   'playDetail.style.fontSize',
+  'playDetail.style.fontWeight',
   'playDetail.style.lrcFontMode',
 ]
 

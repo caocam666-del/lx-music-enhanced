@@ -14,41 +14,64 @@ export const liftFieldColor = color => {
   // whenever any chroma exists; a genuinely black cover gets neutral charcoal.
   return peak < 4 ? [54, 56, 62] : color.map(channel => Math.min(255, channel * 96 / peak))
 }
-export const smoothLevel = (current, target, dt, attack = 0.085, release = 0.48) => {
+export const smoothLevel = (current, target, dt, attack = 0.05, release = 0.42) => {
   const seconds = Math.max(0, Math.min(0.12, dt))
   const tau = target > current ? attack : release
   const value = current + (target - current) * (1 - Math.exp(-seconds / tau))
   return value < 0.001 && target === 0 ? 0 : clamp01(value)
 }
+
+/**
+ * 把 analyser 的频谱转成 bass/body/energy。
+ *
+ * 之前用 `(value - 0.035) / 0.82) ** 0.78`：普通流行乐的低频 RMS 约 0.5~0.9，
+ * 映射后几乎恒为 1（饱和），鼓点与非鼓点没有差别 —— 这是"肉眼不可见"的根因。
+ * 现在把有效区间放宽到 0.12~1.0 并用略陡的 gamma，让 0.3 / 0.5 / 0.95 分别
+ * 落在 0.18 / 0.40 / 0.94，保留足够动态范围供 beat² 放大。
+ */
 export const measureBands = (bins, sampleRate = 48000) => {
   if (!bins?.length) return { bass: 0, body: 0, energy: 0 }
   const binHz = sampleRate / (bins.length * 2)
   const mean = (low, high) => {
     const start = Math.max(1, Math.floor(low / binHz))
-    const end = Math.min(bins.length, Math.max(start + 1, Math.ceil(high / binHz)))
+    const end = Math.min(bins.length - 1, Math.max(start + 1, Math.ceil(high / binHz)))
     let sum = 0
-    for (let i = start; i < end; i++) sum += (bins[i] / 255) ** 2
-    return end > start ? Math.sqrt(sum / (end - start)) : 0
+    for (let i = start; i <= end; i++) sum += (bins[i] / 255) ** 2
+    return Math.sqrt(sum / (end - start + 1))
   }
-  // Noise gate excludes near-silence. Gamma lifts genuine quiet passages, not
-  // a synthetic beat: zero analyser input always produces zero motion energy.
-  const response = value => clamp01((value - 0.035) / 0.82) ** 0.78
-  return { bass: response(mean(35, 320)), body: response(mean(320, 2600)), energy: response(mean(35, 6500)) }
+  const response = value => clamp01((value - 0.12) / 0.88) ** 1.1
+  return {
+    bass: response(mean(30, 500)),
+    body: response(mean(500, 2600)),
+    energy: response(mean(30, 6000)),
+  }
 }
+
+/**
+ * 生成 6 个流光色斑。
+ *
+ * 关键：静止态要"暗、小、淡"，鼓点态要"亮、大、锐"——
+ * 只有拉开两端差距，律动才肉眼可见。之前半径基数 0.48 + beat*0.30、
+ * alpha 0.64 起步，静止时已经接近满亮度，beat 几乎没有变化空间。
+ */
 export const getFlowFields = (phase, bass = 0, energy = 0) => {
   const fields = []
+  const beat = clamp01(bass)
+  const punch = beat * beat // 平方强化鼓点峰值、压低中段噪声
   for (let i = 0; i < 6; i++) {
     const angle = i * Math.PI / 3
     const orbit = phase * (0.22 + i * 0.019) + angle
     const direction = i % 2 ? -1 : 1
-    // 律动增强：位移/半径/亮度对 bass 更敏感（原 0.09/0.18/0.15 → 0.15/0.30/0.24）
-    const beat = bass * bass // 让鼓点更"跳"，同时抑制中段噪声
     fields.push({
-      x: 0.5 + Math.cos(orbit) * (0.36 + beat * 0.15) + Math.sin(phase * 0.31 + angle) * 0.09,
-      y: 0.5 + Math.sin(orbit * direction + angle * 0.35) * (0.33 + beat * 0.12),
-      radius: 0.48 + (i % 3) * 0.075 + beat * 0.30 + energy * 0.14,
-      alpha: Math.min(0.95, 0.64 + energy * 0.24),
-      highlight: Math.min(0.62, 0.08 + energy * 0.26 + beat * (i % 2 ? 0.15 : 0.07)),
+      // 静止幅度 0.24/0.22，鼓点额外外扩 0.26/0.22（相对变化 >100%）
+      x: 0.5 + Math.cos(orbit) * (0.24 + punch * 0.26) + Math.sin(phase * 0.31 + angle) * 0.06,
+      y: 0.5 + Math.sin(orbit * direction + angle * 0.35) * (0.22 + punch * 0.22),
+      // 静止半径 0.30~0.40，鼓点放大到 0.70~0.88
+      radius: 0.30 + (i % 3) * 0.05 + punch * 0.42 + clamp01(energy) * 0.16,
+      // 静止 alpha 0.28，鼓点推到 0.8~0.95
+      alpha: Math.min(0.98, 0.28 + clamp01(energy) * 0.22 + punch * 0.48),
+      // 静止几乎无高光，鼓点把色斑中心推向近白
+      highlight: Math.min(0.85, 0.03 + clamp01(energy) * 0.16 + punch * 0.64),
     })
   }
   return fields
