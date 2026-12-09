@@ -105,17 +105,21 @@ const draw = (now) => {
   // the field; the whole canvas never flashes to a different exposure.
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
-  // 静止态基底 0.09（原 0.18→0.12），整体曝光再降；鼓点提亮空间更大
-  ctx.fillStyle = rgb(mix([8, 11, 18], fieldColors[0], 0.09))
+  // 静止态基底：律动模式 0.07（最暗，给鼓点留最大提亮空间）；
+  // 动态/静态模式略高（0.11），因为动态流光没有鼓点增量，需要靠基底维持可见度。
+  ctx.fillStyle = rgb(mix([8, 11, 18], fieldColors[0], isRhythm() ? 0.07 : 0.11))
   ctx.fillRect(0, 0, w, h)
   const fields = getFlowFields(phase, bass, energy)
+  // 非律动模式没有音频增量，色斑整体提亮 25% 让动态流光更有层次
+  const fieldGain = isRhythm() ? 1 : 1.25
   fields.forEach(({ x, y, radius, alpha, highlight }, i) => {
     const color = fieldColors[i % fieldColors.length]
     const field = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, Math.max(w, h) * radius)
+    const a = Math.min(0.95, alpha * fieldGain)
     // 鼓点时色斑中心推向近白，形成明确"光斑"而非均匀色块
-    field.addColorStop(0, rgb(mix(color, [255, 255, 255], highlight), alpha))
-    field.addColorStop(0.2, rgb(mix(color, [240, 245, 255], highlight * 0.6), alpha * 0.9))
-    field.addColorStop(0.55, rgb(color, alpha * 0.5))
+    field.addColorStop(0, rgb(mix(color, [255, 255, 255], highlight), a))
+    field.addColorStop(0.2, rgb(mix(color, [240, 245, 255], highlight * 0.6), a * 0.9))
+    field.addColorStop(0.55, rgb(color, a * 0.5))
     field.addColorStop(1, rgb(color, 0))
     ctx.fillStyle = field
     ctx.fillRect(0, 0, w, h)
@@ -283,8 +287,7 @@ onBeforeUnmount(() => {
   height: 100%;
   z-index: -2;
   pointer-events: none;
-  // 统一的整体曝光压制：与内部绘制参数叠加，保证任何封面/主题下背景都不会过曝。
-  // 只压亮度、略提饱和，律动的明暗对比仍然保留。
-  filter: brightness(.82) saturate(1.04);
+  // 统一的整体曝光压制：再降到 .76（律动背景更暗），动态模式由 fieldGain 补回
+  filter: brightness(.76) saturate(1.04);
 }
 </style>

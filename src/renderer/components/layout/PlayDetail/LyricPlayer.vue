@@ -47,7 +47,7 @@
     <base-btn v-if="isStopScroll && !isShowLrcSelectContent" :class="$style.followBtn" aria-label="回到当前歌词" title="回到当前歌词" @click="handleReturnCurrentLyric">
       <svg viewBox="0 0 451.847 451.847" aria-hidden="true"><use xlink:href="#icon-down" /></svg>
     </base-btn>
-    <LyricSettingsFab :accent="fabAccent" @open-offset="openOffsetMenu" />
+    <LyricSettingsFab :accent="fabAccent" />
   </div>
 </template>
 
@@ -190,16 +190,11 @@ export default {
       setLyricOffset(offset)
     }
 
-    // Luminous Harmonic: 歌词设置浮层 — 显隐由浮层自身的 CSS :hover 控制
+    // Luminous Harmonic: 歌词设置浮层 — 显隐与自动收起由浮层自身负责
     const fabAccent = computed(() => {
       const detail = document.querySelector('[data-player-detail]')
       return detail ? getComputedStyle(detail).getPropertyValue('--detail-accent-bright').trim() : ''
     })
-    const openOffsetMenu = event => {
-      lyricMenuXY.x = event?.clientX ?? 0
-      lyricMenuXY.y = event?.clientY ?? 0
-      lyricMenuVisible.value = true
-    }
 
     const lrcStyles = computed(() => {
       return {

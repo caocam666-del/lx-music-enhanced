@@ -9,7 +9,6 @@
     :data-fab-expanded="expanded ? '1' : '0'"
     :class="$style.root"
     :style="accentStyle"
-    @mouseleave="onRootLeave"
     @mousedown.stop
     @click.stop
     @contextmenu.stop
@@ -66,17 +65,7 @@
         >
           <span :class="[$style.glyph, $style.bold]">B</span>
         </button>
-        <!-- 6. 歌词偏移 -->
-        <button
-          type="button" :class="$style.item" data-lyric-fab="offset" ignore-tip
-          :title="t('lyric_fab__offset')" :aria-label="t('lyric_fab__offset')"
-          @click="$emit('open-offset')"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />
-          </svg>
-        </button>
-        <!-- 7. 收起 -->
+        <!-- 6. 收起 -->
         <button
           type="button" :class="$style.item" data-lyric-fab="collapse" ignore-tip
           :title="t('lyric_fab__collapse')" :aria-label="t('lyric_fab__collapse')"
@@ -100,7 +89,7 @@
 </template>
 
 <script>
-import { computed, ref } from '@common/utils/vueTools'
+import { computed, ref, watch, onBeforeUnmount } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 
@@ -109,10 +98,31 @@ export default {
   props: {
     accent: { type: String, default: '' },
   },
-  emits: ['open-offset'],
+  emits: [],
   setup(props) {
     const t = useI18n()
     const expanded = ref(false)
+
+    // 展开后轮询歌词面板是否仍被 hover：一旦离开就收起（≤400ms，远快于 2 秒）。
+    // 不用 mouseenter/mouseleave 事件：面板的 hover 状态在重渲染/层级变化时不可靠，
+    // 轮询 :hover 是唯一稳定的判据。
+    let watchTimer = null
+    const stopWatch = () => { if (watchTimer) { clearInterval(watchTimer); watchTimer = null } }
+    const startWatch = () => {
+      stopWatch()
+      watchTimer = setInterval(() => {
+        const pane = document.querySelector('[data-detail-pane]')
+        if (!pane || !pane.matches(':hover')) {
+          expanded.value = false
+          stopWatch()
+        }
+      }, 400)
+    }
+    watch(expanded, isOpen => {
+      if (isOpen) startWatch()
+      else stopWatch()
+    })
+    onBeforeUnmount(stopWatch)
 
     const translateOn = computed(() => !!appSetting['player.isShowLyricTranslation'])
     const blurOn = computed(() => appSetting['playDetail.isLyricBlur'])
@@ -143,14 +153,6 @@ export default {
     const fontWeightUp = () => { updateSetting({ 'playDetail.style.fontWeight': Math.min(900, fontWeight.value + 100) }) }
     const fontWeightDown = () => { updateSetting({ 'playDetail.style.fontWeight': Math.max(300, fontWeight.value - 100) }) }
 
-    // 指针离开浮层时收起面板。但展开瞬间按钮被面板替换、指针可能短暂落在
-    // 根节点外，此时歌词面板仍处于 hover —— 那种情况不能收起，否则会「点开就关」。
-    const onRootLeave = () => {
-      const pane = document.querySelector('[data-detail-pane]')
-      if (pane && pane.matches(':hover')) return
-      expanded.value = false
-    }
-
     return {
       t,
       expanded,
@@ -168,7 +170,6 @@ export default {
       fontSizeDown,
       fontWeightUp,
       fontWeightDown,
-      onRootLeave,
     }
   },
 }
@@ -192,8 +193,10 @@ export default {
   -webkit-app-region: no-drag;
 }
 // 纯 CSS 驱动显隐：指针在歌词面板（含浮层自身，因为浮层是面板的子节点）内即显示。
-// 离开面板立即淡出（远快于用户要求的 2 秒），且不受父组件重渲染重置状态影响。
-:global([data-detail-pane]:hover) .root {
+// 展开态自身也保持可见 —— 避免点开的瞬间指针恰好落在面板外导致浮层立刻消失；
+// 离开面板后由 paneHovered 监听把 expanded 复位，于是下一轮仍是收起态。
+:global([data-detail-pane]:hover) .root,
+.root[data-fab-expanded='1'] {
   opacity: 1;
   pointer-events: auto;
 }
