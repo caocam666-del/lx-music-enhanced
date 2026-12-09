@@ -181,12 +181,11 @@ export default {
   right: 10px;
   bottom: 14px;
   z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  // 零尺寸锚点：面板与入口按钮都绝对定位到右下角，展开/收起不改变布局，
+  // 避免面板消失时整体「向上弹一下」。
+  width: 0;
+  height: 0;
   --fab-accent: var(--detail-accent-bright, var(--color-primary));
-  // 默认隐藏且不接收指针；只在「歌词面板被 hover」时出现。
   opacity: 0;
   pointer-events: none;
   transition: opacity .18s ease;
@@ -215,8 +214,18 @@ export default {
   &:hover { background: color-mix(in srgb, var(--fab-accent) 26%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--fab-accent) 28%, transparent); }
   &:active { background: color-mix(in srgb, var(--fab-accent) 36%, transparent); }
 }
-.fab { width: 38px; height: 38px; border-radius: 50%; }
+.fab {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
 .panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
   display: flex;
   flex-direction: column;
   align-items: center;

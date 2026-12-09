@@ -298,7 +298,6 @@ export default {
       handleUpdateLyric,
       lyricInfo,
       fabAccent,
-      openOffsetMenu,
     }
   },
   methods: {
