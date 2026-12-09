@@ -85,7 +85,8 @@ const winOptions = {
   nsis: {
     oneClick: false,
     language: '2052',
-    allowToChangeInstallationDirectory: true,
+    // 关闭目录选择页：安装向导已改为整屏品牌皮肤，不再使用 MUI 的传统白色页面
+    allowToChangeInstallationDirectory: false,
     // differentialPackage: true,
     license: './licenses/license.rtf',
     shortcutName: 'LX Music',
