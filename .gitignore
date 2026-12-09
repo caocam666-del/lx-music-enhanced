@@ -115,3 +115,4 @@ output
 .github/workflows/
 
 data-*/
+stage/

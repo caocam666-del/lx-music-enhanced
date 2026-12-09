@@ -44,7 +44,17 @@
   !endif
   !define MUI_FINISHPAGE_TITLE "安装完成"
   !define MUI_FINISHPAGE_TEXT "LX Music 增强版已成功安装。$\r$\n$\r$\n如果喜欢，欢迎在 GitHub 上给项目点个 Star。"
+  ; 完成页的「立即启动」复选框由系统绘制，文字默认是黑色，在深色向导背景上
+  ; 几乎看不见 —— 用 SHOW 回调把它的文字色改成与向导一致的浅色。
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishPageShow
   !insertmacro MUI_PAGE_FINISH
+  ; 注意：$mui.FinishPage.Run 由 MUI_PAGE_FINISH 声明，所以 Function 必须放在它之后，
+  ; 否则 makensis 会报 "unknown variable"（本项目把 warning 当 error）。
+  Function FinishPageShow
+    StrCmp $mui.FinishPage.Run "0" finish_show_done
+    SetCtlColors $mui.FinishPage.Run "${MUI_TEXTCOLOR}" "transparent"
+    finish_show_done:
+  FunctionEnd
 !macroend
 
 ; ---------- 卸载欢迎页（品牌化） ----------
