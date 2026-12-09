@@ -1,5 +1,5 @@
 <template>
-  <div data-detail-pane :class="['right', $style.right]" :style="paneStyle" @mouseenter="lyricsHovered = true" @mouseleave="lyricsHovered = false">
+  <div data-detail-pane :class="['right', $style.right]" :style="paneStyle">
     <transition mode="out-in" enter-active-class="animated fadeIn" leave-active-class="animated fadeOut" @after-enter="handleLyricTransitionEnter">
       <div
         v-if="hasLyric"
@@ -47,7 +47,7 @@
     <base-btn v-if="isStopScroll && !isShowLrcSelectContent" :class="$style.followBtn" aria-label="回到当前歌词" title="回到当前歌词" @click="handleReturnCurrentLyric">
       <svg viewBox="0 0 451.847 451.847" aria-hidden="true"><use xlink:href="#icon-down" /></svg>
     </base-btn>
-    <LyricSettingsFab :lyrics-hovered="lyricsHovered && !isShowLrcSelectContent" :accent="fabAccent" @open-offset="openOffsetMenu" />
+    <LyricSettingsFab :accent="fabAccent" @open-offset="openOffsetMenu" />
   </div>
 </template>
 
@@ -190,8 +190,7 @@ export default {
       setLyricOffset(offset)
     }
 
-    // Luminous Harmonic: 歌词设置浮层 — 鼠标移入歌词区显示，移开收起
-    const lyricsHovered = ref(false)
+    // Luminous Harmonic: 歌词设置浮层 — 显隐由浮层自身的 CSS :hover 控制
     const fabAccent = computed(() => {
       const detail = document.querySelector('[data-player-detail]')
       return detail ? getComputedStyle(detail).getPropertyValue('--detail-accent-bright').trim() : ''
@@ -303,7 +302,6 @@ export default {
       handleShowLyricMenu,
       handleUpdateLyric,
       lyricInfo,
-      lyricsHovered,
       fabAccent,
       openOffsetMenu,
     }

@@ -9,7 +9,7 @@ transition(
   @before-leave="handleDetailBeforeLeave" @after-leave="handleAfterLeave")
   .container(v-if="isShowPlayerDetail" ref="containerRef" data-player-detail :class="{ splitLayout: appSetting['playDetail.layout'] === 'split', fullscreen: isFullscreen, playing: isPlay, paused: !isPlay, themeBackground: appSetting['playDetail.backgroundMode'] == 'theme' }" :style="detailStyle" @contextmenu="handleContextMenu")
     .bg
-    DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="!appSetting['player.audioVisualization'] && ['rhythm', 'pulse'].includes(appSetting['playDetail.flowMode']) ? 'static' : appSetting['playDetail.flowMode']")
+    DetailFlowBackground(v-if="appSetting['playDetail.backgroundMode'] != 'theme'" :cover="musicInfo.pic || ''" :palette="coverPalette" :playing="isPlay" :mode="appSetting['playDetail.flowMode']")
     //- Luminous Harmonic: 兜底"X 关闭"按钮, 永远可见 (不依赖 visibled), z-index 高于容器
     ControlBtnsLeftHeader(v-if="appSetting['common.controlBtnPosition'] == 'left'")
     ControlBtnsRightHeader(v-else)

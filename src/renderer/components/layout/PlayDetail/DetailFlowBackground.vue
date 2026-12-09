@@ -105,8 +105,8 @@ const draw = (now) => {
   // the field; the whole canvas never flashes to a different exposure.
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
-  // 静止态基底更暗，给鼓点留出提亮空间（之前 0.55 已经接近满亮度，律动看不出）
-  ctx.fillStyle = rgb(mix([18, 22, 34], fieldColors[0], 0.38))
+  // 静止态基底 0.09（原 0.18→0.12），整体曝光再降；鼓点提亮空间更大
+  ctx.fillStyle = rgb(mix([8, 11, 18], fieldColors[0], 0.09))
   ctx.fillRect(0, 0, w, h)
   const fields = getFlowFields(phase, bass, energy)
   fields.forEach(({ x, y, radius, alpha, highlight }, i) => {
@@ -120,24 +120,25 @@ const draw = (now) => {
     ctx.fillStyle = field
     ctx.fillRect(0, 0, w, h)
   })
-  // 鼓点闪光：用 screen 叠加，只在强拍出现，明显但不闪跳（由 bass 包络平滑驱动）
-  const flash = clamp01((bass - 0.34) / 0.66)
+  // 鼓点闪光：只在强拍出现；降低 screen 叠加强度（0.4→0.22）压低曝光，
+  // 但门限略降（0.34→0.28）让鼓点更容易触发，跳动更明显
+  const flash = clamp01((bass - 0.28) / 0.72)
   if (flash > 0.01) {
     ctx.globalCompositeOperation = 'screen'
     const fx = (0.5 + Math.sin(phase * 0.21) * 0.12) * w
     const fy = (0.48 + Math.cos(phase * 0.17) * 0.1) * h
     const glow = ctx.createRadialGradient(fx, fy, 0, fx, fy, Math.max(w, h) * (0.28 + flash * 0.44))
-    glow.addColorStop(0, rgb(mix(colors[0], [255, 250, 242], 0.5), flash * 0.4))
+    glow.addColorStop(0, rgb(mix(colors[0], [255, 250, 242], 0.5), flash * 0.22))
     glow.addColorStop(1, rgb(colors[0], 0))
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, w, h)
     ctx.globalCompositeOperation = 'source-over'
   }
-  // 中部高光：随 body/energy 增强，鼓点时更亮
+  // 中部高光：静态底再降到 0.02，主要靠 body/energy 驱动，鼓点更突出、整体更暗
   const lightX = (0.5 + Math.sin(phase * 0.29) * 0.30) * w
   const lightY = (0.45 + Math.cos(phase * 0.23) * 0.27) * h
   const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.3 + body * 0.26 + energy * 0.12))
-  light.addColorStop(0, rgb(mix(colors[1], [255, 250, 255], 0.42 + energy * 0.28), Math.min(0.5, 0.1 + body * 0.3 + energy * 0.22)))
+  light.addColorStop(0, rgb(mix(colors[1], [255, 250, 255], 0.34 + energy * 0.26), Math.min(0.36, 0.02 + body * 0.30 + energy * 0.22)))
   light.addColorStop(1, rgb(colors[1], 0))
   ctx.globalCompositeOperation = 'screen'
   ctx.fillStyle = light
@@ -148,7 +149,9 @@ const draw = (now) => {
     if (!source || alpha <= 0) return
     ctx.save()
     ctx.globalCompositeOperation = 'soft-light'
-    ctx.globalAlpha = alpha * 0.38
+    // 封面纹理只是极轻的质感叠加：0.16（原 0.38）。soft-light 会把封面亮度
+    // 叠回背景，是最主要的"曝光"来源之一，压低它整体明显变暗。
+    ctx.globalAlpha = alpha * 0.16
     ctx.translate(w * 0.5, h * 0.5)
     ctx.rotate(phase * 0.018)
     const size = Math.hypot(w, h) * 1.22
@@ -280,5 +283,8 @@ onBeforeUnmount(() => {
   height: 100%;
   z-index: -2;
   pointer-events: none;
+  // 统一的整体曝光压制：与内部绘制参数叠加，保证任何封面/主题下背景都不会过曝。
+  // 只压亮度、略提饱和，律动的明暗对比仍然保留。
+  filter: brightness(.82) saturate(1.04);
 }
 </style>

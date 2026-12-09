@@ -9,10 +9,11 @@ export const backgroundBaseColor = (paletteRgb) => {
 }
 export const liftFieldColor = color => {
   const peak = Math.max(...color)
-  if (peak >= 96) return color
+  if (peak >= 74) return color
   // Lift dark covers without multiplying them toward black. Preserve hue ratios
   // whenever any chroma exists; a genuinely black cover gets neutral charcoal.
-  return peak < 4 ? [54, 56, 62] : color.map(channel => Math.min(255, channel * 96 / peak))
+  // 提亮上限 74（原 96）：整体曝光更低，鼓点增量才显得更突出。
+  return peak < 4 ? [42, 44, 50] : color.map(channel => Math.min(255, channel * 74 / peak))
 }
 export const smoothLevel = (current, target, dt, attack = 0.05, release = 0.42) => {
   const seconds = Math.max(0, Math.min(0.12, dt))
@@ -68,10 +69,11 @@ export const getFlowFields = (phase, bass = 0, energy = 0) => {
       y: 0.5 + Math.sin(orbit * direction + angle * 0.35) * (0.22 + punch * 0.22),
       // 静止半径 0.30~0.40，鼓点放大到 0.70~0.88
       radius: 0.30 + (i % 3) * 0.05 + punch * 0.42 + clamp01(energy) * 0.16,
-      // 静止 alpha 0.28，鼓点推到 0.8~0.95
-      alpha: Math.min(0.98, 0.28 + clamp01(energy) * 0.22 + punch * 0.48),
-      // 静止几乎无高光，鼓点把色斑中心推向近白
-      highlight: Math.min(0.85, 0.03 + clamp01(energy) * 0.16 + punch * 0.64),
+      // 静止 alpha 0.07（原 0.14→0.11）：6 个色斑叠加后仍偏亮，再压低静态底；
+      // 鼓点增量 0.56 保持，峰谷差更大 → 律动更明显且整体更暗
+      alpha: Math.min(0.95, 0.07 + clamp01(energy) * 0.16 + punch * 0.56),
+      // 静止几乎无高光（0.02），鼓点增量略增到 0.7，强化"跳动"
+      highlight: Math.min(0.88, 0.02 + clamp01(energy) * 0.12 + punch * 0.70),
     })
   }
   return fields

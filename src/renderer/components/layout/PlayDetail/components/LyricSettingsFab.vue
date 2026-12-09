@@ -1,12 +1,18 @@
 <template>
-  <!-- 歌词区右下角悬浮的设置入口：鼠标移入歌词区显示，移入本组件保持显示 -->
+  <!-- 歌词区右下角的设置入口。
+       显隐完全由 CSS 的 `[data-detail-pane]:hover` 驱动（见样式），
+       不再依赖父组件传入的 hover 状态 —— 父组件重渲染重置状态时不会
+       出现「指针停在按钮上、按钮却消失」的闪烁/点不中问题。 -->
   <div
     ref="root"
     data-lyric-fab-root
+    :data-fab-expanded="expanded ? '1' : '0'"
     :class="$style.root"
-    :style="fabStyle"
-    @mouseenter="hovered = true"
-    @mouseleave="onFabLeave"
+    :style="accentStyle"
+    @mouseleave="onRootLeave"
+    @mousedown.stop
+    @click.stop
+    @contextmenu.stop
   >
     <transition name="fab-fade">
       <div v-if="expanded" :class="$style.panel" data-lyric-fab-panel>
@@ -94,25 +100,19 @@
 </template>
 
 <script>
-import { computed, ref, watch } from '@common/utils/vueTools'
+import { computed, ref } from '@common/utils/vueTools'
 import { useI18n } from '@renderer/plugins/i18n'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 
 export default {
   name: 'LyricSettingsFab',
   props: {
-    // 歌词区是否处于 hover 状态（由父组件传入，控制整体显隐）
-    lyricsHovered: { type: Boolean, default: false },
     accent: { type: String, default: '' },
   },
   emits: ['open-offset'],
   setup(props) {
     const t = useI18n()
     const expanded = ref(false)
-    const hovered = ref(false)
-
-    // 展开时保持显示
-    const visible = computed(() => props.lyricsHovered || hovered.value || expanded.value)
 
     const translateOn = computed(() => !!appSetting['player.isShowLyricTranslation'])
     const blurOn = computed(() => appSetting['playDetail.isLyricBlur'])
@@ -129,11 +129,7 @@ export default {
     const sizeTitle = computed(() => `${t('lyric_fab__fontsize')} ${fontSize.value}% (${t('lyric_fab__left_plus')})`)
     const weightTitle = computed(() => `${t('lyric_fab__fontweight')} ${fontWeight.value} (${t('lyric_fab__left_plus')})`)
 
-    const fabStyle = computed(() => ({
-      opacity: visible.value ? '1' : '0',
-      pointerEvents: visible.value ? 'auto' : 'none',
-      ...(props.accent ? { '--fab-accent': props.accent } : {}),
-    }))
+    const accentStyle = computed(() => (props.accent ? { '--fab-accent': props.accent } : {}))
 
     const toggleTranslate = () => { updateSetting({ 'player.isShowLyricTranslation': !translateOn.value }) }
     const toggleBlur = () => { updateSetting({ 'playDetail.isLyricBlur': !blurOn.value }) }
@@ -147,25 +143,18 @@ export default {
     const fontWeightUp = () => { updateSetting({ 'playDetail.style.fontWeight': Math.min(900, fontWeight.value + 100) }) }
     const fontWeightDown = () => { updateSetting({ 'playDetail.style.fontWeight': Math.max(300, fontWeight.value - 100) }) }
 
-    const onFabLeave = () => { hovered.value = false }
-
-    // 点击外部收起
-    const onDocClick = event => {
-      if (!expanded.value) return
-      if (props.lyricsHovered) return // 仍在歌词区内，不收起
+    // 指针离开浮层时收起面板。但展开瞬间按钮被面板替换、指针可能短暂落在
+    // 根节点外，此时歌词面板仍处于 hover —— 那种情况不能收起，否则会「点开就关」。
+    const onRootLeave = () => {
+      const pane = document.querySelector('[data-detail-pane]')
+      if (pane && pane.matches(':hover')) return
       expanded.value = false
     }
-    watch(expanded, val => {
-      if (val) document.addEventListener('click', onDocClick, true)
-      else document.removeEventListener('click', onDocClick, true)
-    })
 
     return {
       t,
       expanded,
-      hovered,
-      visible,
-      fabStyle,
+      accentStyle,
       translateOn,
       blurOn,
       alignPath,
@@ -179,7 +168,7 @@ export default {
       fontSizeDown,
       fontWeightUp,
       fontWeightDown,
-      onFabLeave,
+      onRootLeave,
     }
   },
 }
@@ -190,13 +179,23 @@ export default {
   position: absolute;
   right: 10px;
   bottom: 14px;
-  z-index: 12;
+  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
   --fab-accent: var(--detail-accent-bright, var(--color-primary));
-  transition: opacity .2s ease;
+  // 默认隐藏且不接收指针；只在「歌词面板被 hover」时出现。
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+  -webkit-app-region: no-drag;
+}
+// 纯 CSS 驱动显隐：指针在歌词面板（含浮层自身，因为浮层是面板的子节点）内即显示。
+// 离开面板立即淡出（远快于用户要求的 2 秒），且不受父组件重渲染重置状态影响。
+:global([data-detail-pane]:hover) .root {
+  opacity: 1;
+  pointer-events: auto;
 }
 .fab, .item {
   display: grid;
@@ -207,18 +206,19 @@ export default {
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
   color: var(--fab-accent);
   cursor: pointer;
-  transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease;
+  // hover 只改颜色/阴影，绝不做 transform 缩放（缩放会让光标在边缘反复进出）
+  transition: background-color .16s ease, box-shadow .16s ease;
   svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  &:hover { transform: scale(1.08); background: color-mix(in srgb, var(--fab-accent) 22%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--fab-accent) 30%, transparent); }
-  &:active { transform: scale(.96); }
+  &:hover { background: color-mix(in srgb, var(--fab-accent) 26%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--fab-accent) 28%, transparent); }
+  &:active { background: color-mix(in srgb, var(--fab-accent) 36%, transparent); }
 }
-.fab { width: 34px; height: 34px; border-radius: 50%; }
+.fab { width: 38px; height: 38px; border-radius: 50%; }
 .panel {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 6px 5px;
+  padding: 7px 6px;
   border: 1px solid color-mix(in srgb, var(--fab-accent) 20%, transparent);
   border-radius: 20px;
   background: color-mix(in srgb, var(--color-content-background, #20242c) 68%, transparent);
@@ -227,10 +227,10 @@ export default {
   box-shadow: 0 8px 28px rgb(0 0 0 / .22);
 }
 .item {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -239,8 +239,8 @@ export default {
 .glyph { font-size: 16px; font-weight: 600; line-height: 1; }
 .bold { font-weight: 900; }
 
-.fab-fade-enter-active, .fab-fade-leave-active { transition: opacity .16s ease, transform .16s ease; }
-.fab-fade-enter-from, .fab-fade-leave-to { opacity: 0; transform: scale(.92); }
+.fab-fade-enter-active, .fab-fade-leave-active { transition: opacity .16s ease; }
+.fab-fade-enter-from, .fab-fade-leave-to { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .root, .fab, .item { transition: none; }
