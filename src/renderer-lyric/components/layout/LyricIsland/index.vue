@@ -20,9 +20,9 @@
          这类裸选择器一并哈希，Vue 按字符串拼出的类名匹配不到规则，动画静默失效。
          改为「状态切换时重挂载 + 纯 CSS 动画」：给 <template> 换 key，强制重挂载，
          @keyframes 才会重放（否则 Vue 同位 patch 复用元素，切换显得很突兀）。 -->
-    <template v-if="!isExpanded" key="view-capsule">
+    <template v-if="!isExpanded">
       <!-- ======================= 收起态：胶囊 ======================= -->
-      <div :class="[$style.capsule, $style.capsuleIn]">
+      <div key="view-capsule" :class="[$style.capsule, $style.capsuleIn]">
         <!-- 封面缩略图 -->
         <div v-if="showCover" :class="$style.miniCoverWrap">
           <img v-if="musicInfo.pic" :src="musicInfo.pic" :class="$style.miniCover" alt="" draggable="false" />
@@ -79,9 +79,9 @@
       </div>
     </template>
 
-    <template v-else key="view-card">
+    <template v-else>
       <!-- ======================= 展开态：播放卡 ======================= -->
-      <div :class="[$style.card, $style.cardIn]">
+      <div key="view-card" :class="[$style.card, $style.cardIn]">
         <!-- 第一行：左侧「封面 + 歌名/歌手 + 播放控制」 │ 右侧滚动歌词 -->
         <div :class="$style.cardMain">
           <div :class="$style.infoBlock">
@@ -519,14 +519,12 @@ export default {
     // 边缘可以安全地作为拖拽热区（光标变成左右箭头）。
     const showResizeHandles = computed(() => setting['desktopLyric.island.expandTrigger'] === 'click')
 
-    let resizeState = null
     const startResize = (side, event) => {
       if (!showResizeHandles.value) return
       const startWidth = window.innerWidth
       const startX = event.screenX
       let lastSent = startWidth
       let sendTimer = 0
-      resizeState = { side, startWidth, startX }
 
       const apply = (width) => {
         const w = Math.max(180, Math.min(520, Math.round(width)))
@@ -552,7 +550,6 @@ export default {
         clearTimeout(sendTimer)
         document.removeEventListener('mousemove', onMove)
         document.removeEventListener('mouseup', onUp)
-        resizeState = null
       }
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)

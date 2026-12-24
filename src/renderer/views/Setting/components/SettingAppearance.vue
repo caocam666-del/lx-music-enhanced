@@ -69,7 +69,7 @@ dd
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景透明度
         span(style="font-size:11px;color:var(--color-font-label);min-width:42px;text-align:right") {{ bgAlpha }}%
-      input(v-model.number="bgAlpha" type="range" min="40" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
+      input(v-model.number="bgAlpha" type="range" min="0" max="100" step="5" style="width:100%;accent-color:var(--color-primary)")
     .gap-top
       label(style="display:flex;align-items:center;justify-content:space-between;padding:6px 0")
         span 背景强度
@@ -164,7 +164,7 @@ import WallpaperEngineModal from './WallpaperEngineModal.vue'
 import { useToggleVisualization } from '@renderer/utils/compositions/useToggleVisualization'
 import { appSetting, updateSetting } from '@renderer/store/setting'
 // Luminous Harmonic: applyWallpaperEngine 必须导入 — 之前清除按钮调用未导入的函数直接抛错 (点击无效)
-import { applyWallpaper, applyWallpaperEngine } from '@renderer/utils/wallpaper'
+import { applyWallpaper, applyWallpaperEngine, persistWallpaperDataUrl } from '@renderer/utils/wallpaper'
 import { applyVisualPreferences, readVisualPreference, writeVisualPreference } from '@renderer/utils/visualPreferences'
 import { getThemes, applyTheme, findTheme, buildBgUrl } from '@renderer/store/utils'
 
@@ -285,7 +285,7 @@ export default {
       applyWallpaperEngine(null)
       weActive.value = false
       // 清除 WE 壁纸后恢复自定义图片壁纸 (若已设置)
-      if (wallpaper.value) applyWallpaperLocal()
+      if (wallpaper.value) void applyWallpaperLocal()
     }
     const isShowThemeSelectorModal = ref(false)
     const handleSetThemeAuto = () => {
@@ -342,7 +342,7 @@ export default {
     // Luminous Harmonic: 圆角 / 透明度滑块 (localStorage 持久化避免切换后重置)
     const uiRadius = ref(readVisualPreference('lx-uiRadius', 12, 0, 24))
     const glassAlpha = ref(readVisualPreference('lx-glassAlpha', 80, 30, 100))
-    const bgAlpha = ref(readVisualPreference('lx-bgAlpha', 100, 40, 100))
+    const bgAlpha = ref(readVisualPreference('lx-bgAlpha', 100, 0, 100))
     // Luminous Harmonic: 背景强度/模糊 (对标 PureMusic 背景设置)
     const lxWallpaperStrength = ref(readVisualPreference('lx-wallpaper-strength', 40, 0, 100))
     const lxWallpaperBlur = ref(readVisualPreference('lx-wallpaper-blur', 0, 0, 30))
@@ -363,27 +363,35 @@ export default {
     watch(lxWallpaperBlur, applyUI)
     onMounted(applyUI)
 
-    // Luminous Harmonic: 自定义壁纸
+    // Luminous Harmonic: 自定义壁纸 (图片落盘到 LxDatas，localStorage 只存 file:// URL)
     const wallpaper = ref(localStorage.getItem('lx-wallpaper') ?? '')
     const handleWallpaperSelect = (e) => {
       const file = e.target.files?.[0]
       if (!file) return
       const reader = new FileReader()
-      reader.onload = (ev) => {
+      reader.onload = async(ev) => {
         const dataUrl = ev.target.result
-        wallpaper.value = dataUrl
-        applyWallpaperLocal()
+        const url = await persistWallpaperDataUrl(dataUrl)
+        wallpaper.value = url
+        // 首次选壁纸且"背景透明度"仍是默认 100%（完全不透明）时，自动降到 60% 让壁纸立即可见
+        if (bgAlpha.value >= 95) bgAlpha.value = 60
+        await applyWallpaperLocal()
       }
       reader.readAsDataURL(file)
+      e.target.value = ''
     }
     const clearWallpaper = () => {
       wallpaper.value = ''
-      applyWallpaperLocal()
+      void applyWallpaperLocal()
     }
-    const applyWallpaperLocal = () => {
-      // Luminous Harmonic: 走共享工具 — 含亮度自适应透明度 (--lx-wallpaper-opacity)
+    const applyWallpaperLocal = async() => {
+      // Luminous Harmonic: 走共享工具 — 旧版 base64 壁纸自动迁移为 LxDatas 文件 URL
+      if (wallpaper.value.startsWith('data:')) {
+        wallpaper.value = await persistWallpaperDataUrl(wallpaper.value)
+      }
       applyWallpaper(wallpaper.value)
-      localStorage.setItem('lx-wallpaper', wallpaper.value)
+      if (wallpaper.value) localStorage.setItem('lx-wallpaper', wallpaper.value)
+      else localStorage.removeItem('lx-wallpaper')
     }
     // Luminous Harmonic: WE 壁纸/自定义壁纸的启动恢复统一由 App.vue 负责 (全局唯一挂载点)。
     // 之前这里 onMounted 时再次 restoreWallpaperEngine/applyWallpaperLocal — 每次进入设置页

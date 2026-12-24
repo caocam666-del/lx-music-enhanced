@@ -1,5 +1,5 @@
 <template>
-  <canvas ref="canvas" data-detail-flow-canvas :class="$style.canvas" aria-hidden="true" />
+  <canvas ref="canvas" data-detail-flow-canvas :class="[$style.canvas, { [$style.dynamic]: mode === 'dynamic' }]" aria-hidden="true" />
 </template>
 
 <script setup>
@@ -45,6 +45,7 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
 const rgb = (c, alpha = 1) => `rgba(${c.map(v => Math.round(v)).join(',')},${alpha})`
 const motionDisabled = () => reduced || document.documentElement.classList.contains('disableAnimation')
 const isRhythm = () => props.mode === 'rhythm' || props.mode === 'pulse'
+const isDynamic = () => props.mode === 'dynamic'
 const canAnimate = () => props.playing && props.mode !== 'static' && !document.hidden && inViewport && !motionDisabled()
 
 // The color field is rendered at a bounded resolution. Blurring the cover happens
@@ -99,19 +100,21 @@ const draw = (now) => {
   const progress = immediate ? 1 : Math.min(1, (now - colorChangedAt) / 1200)
   const t = progress * progress * (3 - 2 * progress)
   colors = targetColors.map((c, i) => mix(fromColors[i], c, t))
-  const fieldColors = colors.map(liftFieldColor)
+  const fieldColors = colors.map(c => liftFieldColor(c, isDynamic() ? 145 : 74))
   // Keep the actual cover hues in a luminous field rather than stacking four
   // translucent dark gradients over near-black. Local highlights move through
   // the field; the whole canvas never flashes to a different exposure.
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
   // 静止态基底：律动模式 0.07（最暗，给鼓点留最大提亮空间）；
-  // 动态/静态模式略高（0.11），因为动态流光没有鼓点增量，需要靠基底维持可见度。
-  ctx.fillStyle = rgb(mix([8, 11, 18], fieldColors[0], isRhythm() ? 0.07 : 0.11))
+  // 动态流光没有鼓点增量，继续提亮：基底 0.34、色斑 ×3.4、暗封面提亮上限 145、
+  // 中部高光与封面纹理同步提高；仍明显低于节奏律动的鼓点峰值（alpha 0.79 + 近白高光 + screen 闪光）。
+  // 静态色场保持原值 0.11 不变。
+  ctx.fillStyle = rgb(mix([8, 11, 18], fieldColors[0], isRhythm() ? 0.07 : isDynamic() ? 0.34 : 0.11))
   ctx.fillRect(0, 0, w, h)
   const fields = getFlowFields(phase, bass, energy)
-  // 非律动模式没有音频增量，色斑整体提亮 25% 让动态流光更有层次
-  const fieldGain = isRhythm() ? 1 : 1.25
+  // 非律动模式没有音频增量：动态流光色斑 ×3.4（静态色场保持 ×1.25）
+  const fieldGain = isRhythm() ? 1 : isDynamic() ? 3.4 : 1.25
   fields.forEach(({ x, y, radius, alpha, highlight }, i) => {
     const color = fieldColors[i % fieldColors.length]
     const field = ctx.createRadialGradient(x * w, y * h, 0, x * w, y * h, Math.max(w, h) * radius)
@@ -138,11 +141,11 @@ const draw = (now) => {
     ctx.fillRect(0, 0, w, h)
     ctx.globalCompositeOperation = 'source-over'
   }
-  // 中部高光：静态底再降到 0.02，主要靠 body/energy 驱动，鼓点更突出、整体更暗
+  // 中部高光：动态流光基底 0.19（静态底 0.02），主要靠 body/energy 驱动，鼓点更突出、整体更暗
   const lightX = (0.5 + Math.sin(phase * 0.29) * 0.30) * w
   const lightY = (0.45 + Math.cos(phase * 0.23) * 0.27) * h
   const light = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, Math.max(w, h) * (0.3 + body * 0.26 + energy * 0.12))
-  light.addColorStop(0, rgb(mix(colors[1], [255, 250, 255], 0.34 + energy * 0.26), Math.min(0.36, 0.02 + body * 0.30 + energy * 0.22)))
+  light.addColorStop(0, rgb(mix(colors[1], [255, 250, 255], 0.34 + energy * 0.26), Math.min(0.36, (isDynamic() ? 0.19 : 0.02) + body * 0.30 + energy * 0.22)))
   light.addColorStop(1, rgb(colors[1], 0))
   ctx.globalCompositeOperation = 'screen'
   ctx.fillStyle = light
@@ -153,9 +156,9 @@ const draw = (now) => {
     if (!source || alpha <= 0) return
     ctx.save()
     ctx.globalCompositeOperation = 'soft-light'
-    // 封面纹理只是极轻的质感叠加：0.16（原 0.38）。soft-light 会把封面亮度
-    // 叠回背景，是最主要的"曝光"来源之一，压低它整体明显变暗。
-    ctx.globalAlpha = alpha * 0.16
+    // 封面纹理叠加：静态/律动 0.16，动态流光 0.28
+    // soft-light 会把封面亮度叠回背景，压低它是主要的"曝光"来源之一。
+    ctx.globalAlpha = alpha * (isDynamic() ? 0.28 : 0.16)
     ctx.translate(w * 0.5, h * 0.5)
     ctx.rotate(phase * 0.018)
     const size = Math.hypot(w, h) * 1.22
@@ -287,7 +290,10 @@ onBeforeUnmount(() => {
   height: 100%;
   z-index: -2;
   pointer-events: none;
-  // 统一的整体曝光压制：再降到 .76（律动背景更暗），动态模式由 fieldGain 补回
+  // 统一的整体曝光压制：律动 .76；动态流光单独提亮到 1.0（仍低于律动鼓点峰值）
   filter: brightness(.76) saturate(1.04);
+}
+.dynamic {
+  filter: brightness(1) saturate(1.1);
 }
 </style>

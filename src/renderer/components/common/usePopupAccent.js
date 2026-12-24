@@ -2,7 +2,7 @@
  * 音量 / 播放速率弹出层的强调色同步。
  *
  * 根因：base-popup 通过 Teleport 挂到 #root，脱离了 #player 的 DOM 子树，
- * 拿不到 #player 上的 --player-accent / --detail-on-accent 等变量，
+ * 拿不到 #player 上的 --player-accent / --player-on-accent 等变量，
  * 于是气泡里的滑块、复选、按钮、文字仍用主题变量（--color-button-font 等），
  * 与播放栏其它控件（封面取色后的强调色）不同源。
  *
@@ -22,7 +22,7 @@ export default () => {
     const cs = window.getComputedStyle(el)
     const accent = cs.getPropertyValue('--player-accent').trim()
     if (!accent) return
-    const on = cs.getPropertyValue('--detail-on-accent').trim()
+    const on = cs.getPropertyValue('--player-on-accent').trim()
     popupAccentStyle.value = {
       '--popup-accent': accent,
       '--popup-on-accent': on || '#fff',
@@ -42,10 +42,7 @@ export default () => {
   watch([
     coverAccent,
     () => musicInfo.pic,
-    () => appSetting['common.playBarColorSource'],
     () => appSetting['common.globalCoverColor'],
-    () => appSetting['playDetail.backgroundMode'],
-    () => appSetting['playDetail.uiAccent'],
   ], () => {
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(sync)
   })

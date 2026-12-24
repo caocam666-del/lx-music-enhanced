@@ -24,6 +24,10 @@ module.exports = merge(baseConfig, {
           from: path.join(__dirname, '../../src/main/modules/qishui/auth-assets'),
           to: path.join(__dirname, '../../dist_dev/qishui-auth'),
         },
+        {
+          from: path.join(__dirname, '../../src/main/modules/trayMenu'),
+          to: path.join(__dirname, '../../dist_dev/tray-menu'),
+        },
       ],
     }),
 

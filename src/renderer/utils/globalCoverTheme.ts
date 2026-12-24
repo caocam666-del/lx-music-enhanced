@@ -167,17 +167,21 @@ export const buildCoverProperties = (accent: ColorTriple, mode: CoverColorMode, 
   properties['--global-cover-accent'] = rgb(accent)
   properties['--global-cover-glow'] = `rgba(${accent.join(', ')}, ${mode === 'strong' ? '0.13' : '0.07'})`
   // 卡片表面只做极轻色相偏移（亮度严格保持），否则会破坏明暗主题的层次感。
+  // hover / 选中背景按 soft/strong 分级混入封面主色，确保侧栏导航与「全局封面取色」设置同步；
+  // 之前两者写死 7%/13% 且末尾被无条件覆盖，导致 soft/strong 档位看不出区别。
   if (surface) {
     const weight = mode === 'strong' ? 0.09 : 0.045
     const tinted = rgb(tintSurface(surface, accent, weight))
     const elevated = rgb(tintSurface(surface, accent, weight * 1.5))
+    const hoverWeight = mode === 'strong' ? 22 : 13
+    const selectedWeight = mode === 'strong' ? 24 : 16
     Object.assign(properties, {
       '--ui-surface': tinted,
       '--ui-panel': `color-mix(in srgb, ${tinted} 84%, transparent)`,
       '--ui-elevated': `color-mix(in srgb, ${elevated} 96%, var(--color-font) 4%)`,
       '--ui-muted': `color-mix(in srgb, var(--color-font) 68%, ${tinted})`,
-      '--ui-hover': 'color-mix(in srgb, var(--color-primary) 7%, color-mix(in srgb, var(--color-font) 6%, transparent))',
-      '--ui-selected': `color-mix(in srgb, var(--color-primary) 13%, ${tinted})`,
+      '--ui-hover': `color-mix(in srgb, var(--color-primary) ${hoverWeight}%, color-mix(in srgb, var(--color-font) 6%, transparent))`,
+      '--ui-selected': `color-mix(in srgb, var(--color-primary) ${selectedWeight}%, ${tinted})`,
     })
   }
   // Root aliases are computed where declared. Rebind accent-only aliases here
@@ -194,7 +198,6 @@ export const buildCoverProperties = (accent: ColorTriple, mode: CoverColorMode, 
     '--color-button-background-selected': 'var(--color-primary-alpha-600)',
     '--color-button-background-hover': 'var(--color-primary-light-300-alpha-600)',
     '--color-button-background-active': 'var(--color-primary-light-100-alpha-600)',
-    '--ui-selected': 'color-mix(in srgb, var(--color-primary) 13%, var(--ui-surface))',
   })
   return properties
 }

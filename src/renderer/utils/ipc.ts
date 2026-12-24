@@ -149,6 +149,14 @@ export const getProjectTempPath = async() => {
   return rendererInvoke<string>(WIN_MAIN_RENDERER_EVENT_NAME.get_project_temp_path)
 }
 
+/**
+ * Luminous Harmonic: 把自定义壁纸图片保存到 LxDatas 目录，返回 file:// URL。
+ * 渲染层 localStorage 只保存这个短 URL，不再保存整张图的 base64。
+ */
+export const saveWallpaperImage = async(dataUrl: string): Promise<string> => {
+  return rendererInvoke<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.save_wallpaper, dataUrl)
+}
+
 // export const updateDislikeInfo = async(dislikeInfo: LX.Dislike.ListItem[]) => {
 //   await rendererInvoke<LX.Dislike.ListItem[]>(WIN_MAIN_RENDERER_EVENT_NAME.update_dislike_music_infos, dislikeInfo)
 // }

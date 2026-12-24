@@ -4,7 +4,7 @@ import { sendPlayerStatus, onPlayerAction } from '@renderer/utils/ipc'
 
 import { loveList } from '@renderer/store/list/state'
 import { addListMusics, removeListMusics, checkListExistMusic } from '@renderer/store/list/action'
-import { playMusicInfo, musicInfo } from '@renderer/store/player/state'
+import { playMusicInfo, musicInfo, coverAccent, isCollected } from '@renderer/store/player/state'
 import { throttle } from '@common/utils'
 import { pause, play, playNext, playPrev } from '@renderer/core/player'
 import { playProgress } from '@renderer/store/player/playProgress'
@@ -20,6 +20,7 @@ export default () => {
     let status = !!playMusicInfo.musicInfo && await checkListExistMusic(loveList.id, playMusicInfo.musicInfo.id)
     if (collect == status) return false
     collect = status
+    isCollected.value = status
     return true
   }
 
@@ -100,11 +101,13 @@ export default () => {
         break
       case 'collect':
         if (!playMusicInfo.musicInfo) return
+        isCollected.value = true
         void addListMusics(loveList.id, ['progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo : playMusicInfo.musicInfo])
         if (await updateCollectStatus()) sendPlayerStatus({ collect })
         break
       case 'unCollect':
         if (!playMusicInfo.musicInfo) return
+        isCollected.value = false
         void removeListMusics({ listId: loveList.id, ids: ['progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo.id : playMusicInfo.musicInfo.id] })
         if (await updateCollectStatus()) sendPlayerStatus({ collect })
         break
@@ -162,8 +165,13 @@ export default () => {
   window.app_event.on('lyricLinePlay', handleSetLyricLine)
   // window.app_event.on(eventTaskbarNames.setTaskbarThumbnailClip, handleSetTaskbarThumbnailClip)
   window.app_event.on('myListUpdate', throttleListChange)
+  // Luminous Harmonic: 封面取色变化时同步给主进程，供自定义托盘菜单使用同源强调色
+  const stopCoverAccentWatch = watch(coverAccent, value => {
+    sendPlayerStatus({ coverAccent: value })
+  })
 
   onBeforeUnmount(() => {
+    stopCoverAccentWatch()
     rTaskbarThumbarClick()
     window.app_event.off('play', handlePlay)
     window.app_event.off('pause', handlePause)
@@ -190,6 +198,7 @@ export default () => {
       albumName: musicInfo.album,
       playbackRate: appSetting['player.playbackRate'],
       picUrl: musicInfo.pic ?? '',
+      coverAccent: coverAccent.value,
       lyric: musicInfo.lrc ?? '',
       tlyric: musicInfo.tlrc ?? '',
       rlyric: musicInfo.rlrc ?? '',

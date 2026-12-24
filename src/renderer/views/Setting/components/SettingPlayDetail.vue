@@ -6,6 +6,12 @@ dd
     base-checkbox.gap-left(id="setting_play_detail_window_controls_always" name="setting_play_detail_window_controls" :model-value="appSetting['playDetail.windowControls'] || 'always'" need value="always" :label="$t('setting__play_detail_window_controls_always')" @update:model-value="updateSetting({'playDetail.windowControls': $event})")
     base-checkbox.gap-left(id="setting_play_detail_window_controls_auto" name="setting_play_detail_window_controls" :model-value="appSetting['playDetail.windowControls']" need value="auto" :label="$t('setting__play_detail_window_controls_auto')" @update:model-value="updateSetting({'playDetail.windowControls': $event})")
     p.p {{ $t('setting__play_detail_window_controls_tip') }}
+  // Luminous Harmonic: 播放控制按钮（上一首/播放暂停/下一首）— 常驻 / 鼠标移入显示
+  .gap-top
+    h3#play_detail_play_controls {{ $t('setting__play_detail_play_controls') }}
+    base-checkbox.gap-left(id="setting_play_detail_play_controls_always" name="setting_play_detail_play_controls" :model-value="appSetting['playDetail.playControls'] || 'always'" need value="always" :label="$t('setting__play_detail_play_controls_always')" @update:model-value="updateSetting({'playDetail.playControls': $event})")
+    base-checkbox.gap-left(id="setting_play_detail_play_controls_auto" name="setting_play_detail_play_controls" :model-value="appSetting['playDetail.playControls']" need value="auto" :label="$t('setting__play_detail_play_controls_auto')" @update:model-value="updateSetting({'playDetail.playControls': $event})")
+    p.p {{ $t('setting__play_detail_play_controls_tip') }}
   .gap-top
     h3#play_detail_artwork_mode {{ $t('setting__play_detail_artwork_mode') }}
     base-checkbox.gap-left(id="setting_play_detail_artwork_square" name="setting_play_detail_artwork" :model-value="appSetting['playDetail.artworkMode']" need value="square" :label="$t('setting__play_detail_artwork_square')" @update:model-value="updateSetting({'playDetail.artworkMode': $event})")

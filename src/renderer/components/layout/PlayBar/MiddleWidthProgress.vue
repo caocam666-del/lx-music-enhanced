@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style.player" :style="detailAccentStyle">
+  <div :class="$style.player">
     <div :class="$style.leftSection">
       <div
         data-player-artwork :class="$style.picContent"
@@ -24,7 +24,7 @@
           </button>
         </div>
       </div>
-      <button data-player-accent :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
+      <button :class="[$style.likeBtn, { [$style.collected]: isCollected }]" :title="isCollected ? $t('player__unlove') : $t('player__love')" :aria-label="isCollected ? $t('player__unlove') : $t('player__love')" @click="toggleCollect">
         <svg viewBox="0 0 512 512" aria-hidden="true">
           <use xlink:href="#icon-love" />
         </svg>
@@ -35,7 +35,7 @@
       {{ lyric.text || '\u00a0' }}
     </div>
 
-    <div :class="$style.playControls" :style="detailAccentStyle">
+    <div :class="$style.playControls">
       <!-- Luminous Harmonic: 播放控制三连改用共享 PlayControls -->
       <PlayControls />
     </div>
@@ -48,7 +48,7 @@
       />
     </div>
 
-    <div :class="$style.progressRow" :style="detailAccentStyle">
+    <div :class="$style.progressRow">
       <span data-player-accent data-player-time :class="$style.timeLabel">{{ nowPlayTimeStr }}</span>
       <common-progress-bar
         :class-name="$style.progress"
@@ -83,9 +83,10 @@ import {
   isPlay,
   playInfo,
   playMusicInfo,
+  isCollected,
 } from '@renderer/store/player/state'
 import { setMusicInfo, setShowPlayerDetail } from '@renderer/store/player/action'
-import { togglePlay, playNext, playPrev } from '@renderer/core/player'
+import { togglePlay, playNext, playPrev, collectMusic, uncollectMusic } from '@renderer/core/player'
 import { LIST_IDS } from '@common/constants'
 
 export default {
@@ -107,17 +108,16 @@ export default {
     } = usePlayProgress()
     const isShowAddMusicTo = ref(false)
 
-    // Inherit the host's canonical control/progress accent; do not overwrite it
-    // with the raw cover color when opening the detail overlay.
-    const detailAccentStyle = computed(() => ({
-      '--detail-accent-color': 'var(--player-accent, var(--color-primary))',
-    }))
-
     const showPlayerDetail = () => {
       if (playMusicInfo.musicInfo) setShowPlayerDetail(true)
     }
     const addMusicTo = () => {
       if (musicInfo.id) isShowAddMusicTo.value = true
+    }
+    const toggleCollect = () => {
+      if (!playMusicInfo.musicInfo) return
+      if (isCollected.value) uncollectMusic()
+      else collectMusic()
     }
     const retryPlayback = () => {
       window.app_event?.playerRetry?.()
@@ -154,9 +154,10 @@ export default {
       musicTitle: computed(() => musicInfo.name || ''),
       musicSinger: computed(() => musicInfo.singer || ''),
       isShowAddMusicTo,
-      detailAccentStyle,
       showPlayerDetail,
       addMusicTo,
+      isCollected,
+      toggleCollect,
       handleCopy,
       imgError,
       handleToMusicLocation,
@@ -349,7 +350,8 @@ export default {
   transition: color @transition-fast, transform @transition-fast, opacity @transition-fast;
 
   svg { width: 16px; height: 16px; fill: currentColor; }
-  &:hover { color: var(--color-primary); transform: scale(1.08); }
+  &.collected { color: #ff4d6d; }
+  &:hover { color: #ff4d6d; transform: scale(1.08); }
   &:active { transform: scale(.94); }
 }
 
@@ -392,12 +394,12 @@ export default {
   border-radius: 50%;
   background: transparent;
   // Luminous Harmonic: 详情页打开时跟随 accent (封面/主题色), 关闭时回退主色
-  color: var(--detail-accent-color, var(--color-primary));
+  color: var(--player-accent, var(--color-primary));
   cursor: pointer;
   transition: color @transition-fast, transform @transition-fast, opacity @transition-fast, box-shadow .4s ease;
 
   svg { width: 15px; height: 15px; fill: currentColor; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
-  &:hover { color: var(--detail-accent-color, var(--color-primary)); transform: scale(1.08); }
+  &:hover { color: var(--player-accent, var(--color-primary)); transform: scale(1.08); }
   &:active { transform: scale(.94); }
 }
 
@@ -408,8 +410,8 @@ export default {
   margin: 0 2px;
   color: var(--color-on-primary, var(--color-primary-font));
   // Luminous Harmonic: 详情页打开时跟随 accent, 关闭回退主题色
-  background: var(--detail-accent-color, var(--color-primary));
-  box-shadow: 0 4px 14px var(--detail-accent-color, var(--color-primary-alpha-700));
+  background: var(--player-accent, var(--color-primary));
+  box-shadow: 0 4px 14px var(--player-accent, var(--color-primary-alpha-700));
 
   &:hover {
     color: var(--color-on-primary, var(--color-primary-font));
@@ -482,7 +484,7 @@ export default {
 
 .timeLabel {
   // Luminous Harmonic: 详情页打开时跟随 accent, 关闭回退主色
-  color: var(--detail-accent-color, var(--color-primary));
+  color: var(--player-accent, var(--color-primary));
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   text-align: center;

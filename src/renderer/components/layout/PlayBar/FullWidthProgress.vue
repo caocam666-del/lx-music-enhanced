@@ -47,7 +47,7 @@
               <path d="M5 5h6v2H7v4H5V5zm0 14v-6h2v4h4v2H5zm14-6v6h-6v-2h4v-4h2zm0-8v6h-2V7h-4V5h6z" fill="currentColor" />
             </svg>
           </div>
-          <button data-player-accent :class="$style.likeBtn" :aria-label="$t('player__add_music_to')" @click="addMusicTo">
+          <button :class="[$style.likeBtn, { [$style.collected]: isCollected }]" :title="isCollected ? $t('player__unlove') : $t('player__love')" :aria-label="isCollected ? $t('player__unlove') : $t('player__love')" @click="toggleCollect">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor" />
             </svg>
@@ -106,12 +106,13 @@ import {
   isPlay,
   playInfo,
   playMusicInfo,
+  isCollected,
 } from '@renderer/store/player/state'
 import {
   setMusicInfo,
   setShowPlayerDetail,
 } from '@renderer/store/player/action'
-import { togglePlay, playNext, playPrev } from '@renderer/core/player'
+import { togglePlay, playNext, playPrev, collectMusic, uncollectMusic } from '@renderer/core/player'
 import { appSetting } from '@renderer/store/setting'
 import { LIST_IDS } from '@common/constants'
 
@@ -151,6 +152,11 @@ export default {
     const addMusicTo = () => {
       if (!musicInfo.id) return
       isShowAddMusicTo.value = true
+    }
+    const toggleCollect = () => {
+      if (!playMusicInfo.musicInfo) return
+      if (isCollected.value) uncollectMusic()
+      else collectMusic()
     }
 
     const imgError = () => {
@@ -192,6 +198,8 @@ export default {
       handleCopy,
       isShowAddMusicTo,
       addMusicTo,
+      isCollected,
+      toggleCollect,
       isPlay,
       togglePlay,
       playNext,
@@ -409,10 +417,10 @@ export default {
 .retryBtn {
   flex: none;
   padding: 0 6px;
-  border: 1px solid var(--detail-accent-color, var(--color-primary-alpha-500));
+  border: 1px solid var(--player-accent, var(--color-primary-alpha-500));
   border-radius: 999px;
-  background: var(--detail-accent-color, var(--color-primary-alpha-100));
-  color: var(--detail-accent-color, var(--color-primary));
+  background: var(--player-accent, var(--color-primary-alpha-100));
+  color: var(--player-accent, var(--color-primary));
   font: inherit;
   cursor: pointer;
   &:hover { background: var(--color-primary-alpha-200); }
@@ -434,9 +442,10 @@ export default {
   transition: color @transition-fast, background-color @transition-fast, transform @transition-fast;
 
   svg { fill: currentColor; pointer-events: none; }
+  &.collected { color: #ff4d6d; }
   &:hover {
-    color: var(--player-like);
-    background-color: color-mix(in srgb, var(--player-like) 12%, transparent);
+    color: #ff4d6d;
+    background-color: rgba(255, 77, 109, .12);
   }
   &:active { transform: scale(0.92); }
 }
@@ -488,7 +497,7 @@ export default {
   width: 32px;
   height: 32px;
   // Luminous Harmonic: 详情页打开时跟随 accent, 关闭回退主题色
-  background-color: var(--detail-accent-color, var(--color-primary));
+  background-color: var(--player-accent, var(--color-primary));
   color: var(--color-on-primary, var(--color-primary-font, #fff));
   margin: 0 4px;
   box-shadow: 0 3px 10px var(--player-glow);
@@ -548,7 +557,7 @@ export default {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  color: var(--detail-accent-color, var(--color-primary));
+  color: var(--player-accent, var(--color-primary));
   background-color: color-mix(in srgb, var(--player-accent) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--player-accent) 30%, transparent);
   user-select: none;
@@ -582,7 +591,7 @@ export default {
   justify-content: center;
   // Luminous Harmonic: 详情页打开时跟随 accent, 关闭回退主题色
   // (修复: 原先下方重复的 color 声明把这里覆盖成了死代码)
-  color: var(--detail-accent-color, var(--color-primary));
+  color: var(--player-accent, var(--color-primary));
   line-height: 1;
   font-size: 11px;
   text-align: center;

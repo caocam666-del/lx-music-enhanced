@@ -1,6 +1,6 @@
 <template>
   <!-- Luminous Harmonic: 播放控制三连 (prev / ▶ / next) — 三种播放栏模式共用,
-       尺寸统一 32px 主钮 + 30px 副钮, 颜色走 --detail-accent (详情页打开时跟随封面取色) -->
+       尺寸统一 32px 主钮 + 30px 副钮, 颜色走 --player-accent（跟随全局封面取色） -->
   <button type="button" data-player-accent :class="$style.controlBtn" :aria-label="$t('player__prev')" @click="playPrev()">
     <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-prevMusic" /></svg>
   </button>
@@ -49,13 +49,13 @@ export default {
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--detail-accent-bright, var(--color-font));
+  color: var(--player-accent-bright, var(--color-font));
   cursor: pointer;
   transition: color @transition-fast, transform @transition-fast, opacity @transition-fast;
 
   svg { width: 100%; height: 100%; fill: currentColor; }
   &:hover {
-    color: color-mix(in srgb, var(--detail-accent-bright, var(--color-font)) 82%, white);
+    color: color-mix(in srgb, var(--player-accent-bright, var(--color-font)) 82%, white);
     transform: scale(1.08);
   }
   &:active { transform: scale(.94); }
@@ -67,13 +67,13 @@ export default {
   height: 32px;
   padding: 9px;
   margin: 0 2px;
-  color: var(--detail-on-accent, var(--color-on-primary, var(--color-primary-font)));
-  background: var(--detail-accent-color, var(--color-primary));
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--detail-accent-color, var(--color-primary)) 45%, transparent);
+  color: var(--player-on-accent, var(--color-on-primary, var(--color-primary-font)));
+  background: var(--player-accent, var(--color-primary));
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--player-accent, var(--color-primary)) 45%, transparent);
 
   &:hover {
-    color: var(--detail-on-accent, var(--color-on-primary, var(--color-primary-font)));
-    background: color-mix(in srgb, var(--detail-accent-color, var(--color-primary)) 88%, white);
+    color: var(--player-on-accent, var(--color-on-primary, var(--color-primary-font)));
+    background: color-mix(in srgb, var(--player-accent, var(--color-primary)) 88%, white);
     transform: scale(1.06);
   }
 }

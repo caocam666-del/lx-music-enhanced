@@ -184,11 +184,13 @@ const defaultSetting: LX.AppSetting = {
   'common.playBarColorSource': 'cover',
   'common.playBarCoverMigrated': false,
   'common.globalCoverColor': 'off',
-  'common.wallpaperScrim': 20,
+  'common.wallpaperScrim': 28,
   'playDetail.translationFontScale': 100,
   'playDetail.waveProgress': true,
   'playDetail.layout': 'standard',
   'playDetail.windowControls': 'always',
+  // Luminous Harmonic: 详情页底部播放控制按钮（上一首/播放暂停/下一首）— always 常驻 / auto 鼠标移入显示
+  'playDetail.playControls': 'always',
   'list.localCoverOnline': false,
 
   'download.enable': false,
@@ -220,6 +222,7 @@ const defaultSetting: LX.AppSetting = {
   'tray.enable': false,
   // 'tray.isToTray': false,
   'tray.themeId': 0,
+  'tray.menuTheme': 'auto',
 
   'sync.mode': 'server',
   'sync.enable': false,

@@ -619,7 +619,9 @@ export default {
   // Window controls are absolutely positioned in both flex and split layouts.
   padding-top: 52px;
   // Luminous Harmonic: 容器背景半透明 → 让底层 .bg 中性基底透出
-  background-color: color-mix(in srgb, var(--color-content-background) 78%, transparent);
+  // Luminous Harmonic: 容器底色必须不透明（DetailFlowBackground canvas 本身也是不透明覆盖层），
+  // 之前用 78% 导致主题配色模式下透出下层设置页内容
+  background-color: var(--luminous-bg-base, var(--color-content-background, #f7f9fb));
 
   * { box-sizing: border-box; }
 }
@@ -656,7 +658,11 @@ export default {
       radial-gradient(42% 42% at 16% 88%, color-mix(in srgb, var(--color-primary) 11%, transparent), transparent 72%),
       radial-gradient(circle at 16% 14%, color-mix(in srgb, var(--color-primary) 26%, transparent), transparent 50%),
       radial-gradient(circle at 84% 86%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 52%),
-      linear-gradient(135deg, var(--color-app-background), var(--color-content-background) 58%, var(--color-main-background));
+      // 底层渐变全部以不透明基色 --luminous-bg-base 调和，确保详情页主题配色 100% 不透底
+      linear-gradient(135deg,
+        color-mix(in srgb, var(--luminous-bg-base, #f7f9fb) 90%, var(--color-primary)),
+        var(--luminous-bg-base, #f7f9fb) 58%,
+        color-mix(in srgb, var(--luminous-bg-base, #f7f9fb) 94%, var(--color-primary)));
     background-size: auto, auto, auto, auto, auto, auto, auto;
     background-position: center, center, center, center, center, center, center;
   }

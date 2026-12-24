@@ -34,6 +34,13 @@ dd
       v-for="item in trayThemeList" :id="'setting_tray_theme_' + item.id" :key="item.id" :model-value="appSetting['tray.themeId']" name="setting_tray_theme"
       need :label="item.label" :value="item.id" @update:model-value="updateSetting({'tray.themeId': $event})")
 
+dd
+  h3#general_tray_menu_theme {{ $t('setting__tray_menu_theme') }}
+  div
+    base-checkbox.gap-left(
+      v-for="item in trayMenuThemeList" :id="'setting_tray_menu_theme_' + item.id" :key="item.id" :model-value="appSetting['tray.menuTheme'] || 'auto'" name="setting_tray_menu_theme"
+      need :label="item.label" :value="item.id" @update:model-value="updateSetting({'tray.menuTheme': $event})")
+
 play-timeout-modal(v-model="isShowPlayTimeoutModal")
 </template>
 
@@ -74,6 +81,12 @@ export default {
       ]
     })
 
+    const trayMenuThemeList = computed(() => [
+      { id: 'auto', label: t('setting__tray_menu_theme_auto') },
+      { id: 'dark', label: t('setting__tray_menu_theme_dark') },
+      { id: 'light', label: t('setting__tray_menu_theme_light') },
+    ])
+
     return {
       appSetting,
       updateSetting,
@@ -82,6 +95,7 @@ export default {
       langList,
       sourceNameTypes,
       trayThemeList,
+      trayMenuThemeList,
     }
   },
 }

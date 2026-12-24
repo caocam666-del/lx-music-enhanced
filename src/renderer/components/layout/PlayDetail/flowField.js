@@ -7,13 +7,14 @@ export const backgroundBaseColor = (paletteRgb) => {
   const lifted = first ? liftFieldColor(first) : [74, 104, 169]
   return [26, 30, 44].map((v, i) => Math.round(v * 0.45 + lifted[i] * 0.55))
 }
-export const liftFieldColor = color => {
+export const liftFieldColor = (color, lift = 74) => {
   const peak = Math.max(...color)
-  if (peak >= 74) return color
+  if (peak >= lift) return color
   // Lift dark covers without multiplying them toward black. Preserve hue ratios
   // whenever any chroma exists; a genuinely black cover gets neutral charcoal.
-  // 提亮上限 74（原 96）：整体曝光更低，鼓点增量才显得更突出。
-  return peak < 4 ? [42, 44, 50] : color.map(channel => Math.min(255, channel * 74 / peak))
+  // 律动/静态用 74（整体曝光更低，鼓点增量才显得突出）；
+  // 动态流光没有鼓点增量，调用方传更高的 lift（见 DetailFlowBackground）保证可见度。
+  return peak < 4 ? [42, 44, 50] : color.map(channel => Math.min(255, channel * lift / peak))
 }
 export const smoothLevel = (current, target, dt, attack = 0.05, release = 0.42) => {
   const seconds = Math.max(0, Math.min(0.12, dt))

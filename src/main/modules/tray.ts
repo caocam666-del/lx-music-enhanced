@@ -1,4 +1,4 @@
-import { Tray, Menu, nativeImage } from 'electron'
+import { Tray, nativeImage, BrowserWindow, app, nativeTheme, ipcMain, screen } from 'electron'
 import { isMac, isWin } from '@common/utils'
 import path from 'node:path'
 import {
@@ -10,6 +10,7 @@ import {
 } from './winMain'
 import { quitApp } from '@main/app'
 import { TRAY_AUTO_ID } from '@common/constants'
+import { getTrayMenuPosition } from './trayMenuPosition'
 
 let tray: Electron.Tray | null
 let isEnableTray: boolean = false
@@ -32,6 +33,7 @@ const watchConfigKeys = [
   'tray.enable',
   'player.isShowStatusBarLyric',
   'common.langId',
+  'tray.menuTheme',
 ] satisfies Array<keyof LX.AppSetting>
 
 const themeList = [
@@ -71,8 +73,21 @@ const messages = {
     show_statusbar_lyric: 'Show Lyrics on Statusbar',
     hide_statusbar_lyric: 'Hide Lyrics on Statusbar',
     exit: 'Exit',
+    on: 'On',
     music_name: 'Title: ',
     music_singer: 'Artist: ',
+    noPlaying: 'Not playing',
+    lxMusic: 'LX Music',
+    island: 'Island',
+    off: 'Off',
+    locked: 'Locked',
+    unlocked: 'Unlocked',
+    topped: 'On top',
+    untopped: 'Not on top',
+    desktopLyric: 'Desktop lyrics',
+    trayMenuHint: 'Tray menu',
+    trayLeftTip: 'Left-click icon to show main window',
+    toggleMenuTheme: 'Toggle dark / light theme',
   },
   'zh-cn': {
     collect: '收藏',
@@ -92,8 +107,21 @@ const messages = {
     show_statusbar_lyric: '显示状态栏歌词',
     hide_statusbar_lyric: '隐藏状态栏歌词',
     exit: '退出',
+    on: '已开启',
     music_name: '歌曲名: ',
     music_singer: '艺术家: ',
+    noPlaying: '未在播放',
+    lxMusic: 'LX Music',
+    island: '灵动岛',
+    off: '已关闭',
+    locked: '已锁定',
+    unlocked: '未锁定',
+    topped: '已置顶',
+    untopped: '未置顶',
+    desktopLyric: '桌面歌词',
+    trayMenuHint: '托盘菜单',
+    trayLeftTip: '左键单击图标显示主界面',
+    toggleMenuTheme: '切换深色 / 浅色主题',
   },
   'zh-tw': {
     collect: '收藏',
@@ -113,8 +141,21 @@ const messages = {
     show_statusbar_lyric: '顯示狀態列歌詞',
     hide_statusbar_lyric: '隱藏狀態列歌詞',
     exit: '退出',
+    on: '已開啟',
     music_name: '標題: ',
     music_singer: '演出者: ',
+    noPlaying: '未在播放',
+    lxMusic: 'LX Music',
+    island: '靈動島',
+    off: '已關閉',
+    locked: '已鎖定',
+    unlocked: '未鎖定',
+    topped: '已置頂',
+    untopped: '未置頂',
+    desktopLyric: '桌面歌詞',
+    trayMenuHint: '托盤選單',
+    trayLeftTip: '左鍵單擊圖顯示主視窗',
+    toggleMenuTheme: '切換深色 / 淺色主題',
   },
 } as const
 type Messages = typeof messages
@@ -140,24 +181,228 @@ const getIconPath = (id: number) => {
   return path.join(global.staticPath, 'images/tray', theme.fileName + (isWin ? '.ico' : '.png'))
 }
 
+let trayMenuWin: BrowserWindow | null = null
+let trayMenuIpcRegistered = false
+const TRAY_MENU_WIDTH = 308
+const TRAY_MENU_HEIGHT = 540
+
+// dev 下 __dirname 为 dist_dev，prod 下为 app.asar/dist；两处均将 tray-menu 复制到同级目录
+const getTrayMenuDir = () => path.join(__dirname, 'tray-menu')
+
+const resolveMenuTheme = (): 'dark' | 'light' => {
+  const mode = global.lx.appSetting['tray.menuTheme']
+  if (mode === 'dark' || mode === 'light') return mode
+  return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+}
+
+const buildMenuState = () => {
+  const ps = global.lx.player_status
+  const setting = global.lx.appSetting
+  const m = i18n.message
+  return {
+    theme: resolveMenuTheme(),
+    accent: ps.coverAccent ?? '',
+    version: app.getVersion(),
+    text: {
+      noPlaying: m.noPlaying,
+      lxMusic: m.lxMusic,
+      play: m.play,
+      pause: m.pause,
+      collect: m.collect,
+      uncollect: m.uncollect,
+      show_win_lyric: m.show_win_lyric,
+      hide_win_lyric: m.hide_win_lyric,
+      lock_win_lyric: m.lock_win_lyric,
+      unlock_win_lyric: m.unlock_win_lyric,
+      top_win_lyric: m.top_win_lyric,
+      untop_win_lyric: m.untop_win_lyric,
+      show_win_main: m.show_win_main,
+      hide_win_main: m.hide_win_main,
+      show_statusbar_lyric: m.show_statusbar_lyric,
+      hide_statusbar_lyric: m.hide_statusbar_lyric,
+      exit: m.exit,
+      on: m.on,
+      island: m.island,
+      off: m.off,
+      locked: m.locked,
+      unlocked: m.unlocked,
+      topped: m.topped,
+      untopped: m.untopped,
+      desktopLyric: m.desktopLyric,
+      trayMenuHint: m.trayMenuHint,
+      trayLeftTip: m.trayLeftTip,
+      toggleMenuTheme: m.toggleMenuTheme,
+    },
+    player: {
+      name: ps.name,
+      singer: ps.singer,
+      albumName: ps.albumName,
+      picUrl: ps.picUrl,
+      status: ps.status,
+      collect: ps.collect,
+      progress: ps.progress,
+      duration: ps.duration,
+      empty: playerState.empty,
+    },
+    desktopLyric: {
+      enable: setting['desktopLyric.enable'],
+      isLock: setting['desktopLyric.isLock'],
+      isAlwaysOnTop: setting['desktopLyric.isAlwaysOnTop'],
+    },
+    mainWindowVisible: isExistMainWindow() && isShowMainWindow(),
+    showStatusBarLyricMenu: isMac,
+    statusBarLyric: isShowStatusBarLyric,
+  }
+}
+
+const hideTrayMenu = () => {
+  if (trayMenuWin && !trayMenuWin.isDestroyed() && trayMenuWin.isVisible()) trayMenuWin.hide()
+}
+
+const syncTrayMenu = () => {
+  if (trayMenuWin && !trayMenuWin.isDestroyed()) {
+    trayMenuWin.webContents.send('tray-menu:state', buildMenuState())
+  }
+}
+
+const ensureTrayMenuWindow = () => {
+  if (trayMenuWin && !trayMenuWin.isDestroyed()) return trayMenuWin
+  const dir = getTrayMenuDir()
+  trayMenuWin = new BrowserWindow({
+    width: TRAY_MENU_WIDTH,
+    height: TRAY_MENU_HEIGHT,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(dir, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+    },
+  })
+  trayMenuWin.setMenu(null)
+  trayMenuWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  trayMenuWin.on('blur', hideTrayMenu)
+  trayMenuWin.on('closed', () => { trayMenuWin = null })
+  void trayMenuWin.loadFile(path.join(dir, 'index.html'))
+
+  if (!trayMenuIpcRegistered) {
+    trayMenuIpcRegistered = true
+    ipcMain.on('tray-menu:ready', () => { syncTrayMenu() })
+    ipcMain.on('tray-menu:height', (_, height: number) => {
+      if (!trayMenuWin || trayMenuWin.isDestroyed()) return
+      const h = Math.round(height)
+      if (Number.isFinite(h) && h > 100 && h < 900 && trayMenuWin.getBounds().height !== h) {
+        trayMenuWin.setSize(TRAY_MENU_WIDTH, h, false)
+      }
+    })
+    // 播放控件与主题切换点击后保持菜单常驻，只有其他功能键或点击桌面空白处才关闭
+    const KEEP_OPEN_ACTIONS = new Set([
+      'play', 'pause', 'prev', 'next', 'collect', 'unCollect',
+      'togglePlay', 'toggleCollect', 'toggleMenuTheme', 'seek',
+    ])
+    ipcMain.on('tray-menu:action', (_, action: string, data?: unknown) => {
+      switch (action) {
+        case 'play': case 'pause': case 'prev': case 'next': case 'collect': case 'unCollect':
+          sendTaskbarButtonClick(action)
+          break
+        case 'seek':
+          sendTaskbarButtonClick('seek', data)
+          break
+        case 'togglePlay':
+          sendTaskbarButtonClick(playerState.play ? 'pause' : 'play')
+          break
+        case 'toggleCollect':
+          sendTaskbarButtonClick(global.lx.player_status.collect ? 'unCollect' : 'collect')
+          break
+        case 'toggleMenuTheme': {
+          const next = resolveMenuTheme() === 'dark' ? 'light' : 'dark'
+          handleUpdateConfig({ 'tray.menuTheme': next })
+          syncTrayMenu()
+          break
+        }
+        case 'toggleDesktopLyric':
+          handleUpdateConfig({ 'desktopLyric.enable': !global.lx.appSetting['desktopLyric.enable'] })
+          break
+        case 'toggleLockLyric':
+          handleUpdateConfig({ 'desktopLyric.isLock': !global.lx.appSetting['desktopLyric.isLock'] })
+          break
+        case 'toggleTopLyric':
+          handleUpdateConfig({ 'desktopLyric.isAlwaysOnTop': !global.lx.appSetting['desktopLyric.isAlwaysOnTop'] })
+          break
+        case 'toggleStatusBarLyric':
+          handleUpdateConfig({ 'player.isShowStatusBarLyric': !isShowStatusBarLyric })
+          break
+        case 'toggleMainWindow':
+          if (isExistMainWindow() && isShowMainWindow()) hideMainWindow()
+          else showMainWindow()
+          break
+        case 'exit':
+          quitApp()
+          return
+      }
+      if (!KEEP_OPEN_ACTIONS.has(action)) hideTrayMenu()
+    })
+  }
+  return trayMenuWin
+}
+
+const showTrayMenu = (trayBounds?: Electron.Rectangle) => {
+  const win = ensureTrayMenuWindow()
+  const rawAnchor = trayBounds ?? tray?.getBounds()
+  // 托盘图标在「隐藏的图标」溢出区时 getBounds() 可能全为 0，getTrayMenuPosition 会退回右下角
+  const anchor = rawAnchor && rawAnchor.width > 0 && rawAnchor.height > 0 ? rawAnchor : null
+  const display = screen.getDisplayMatching(anchor ?? { x: 0, y: 0, width: 0, height: 0 })
+  const { width, height } = win.getBounds()
+  // 从托盘图标向上展开（任务栏在底部）或向下展开（任务栏在顶部）
+  const { x, y } = getTrayMenuPosition(anchor, display, width, height)
+  win.setPosition(x, y, false)
+  win.show()
+  win.focus()
+  syncTrayMenu()
+}
+
+export const createMenu = () => {
+  syncTrayMenu()
+}
+
 export const createTray = () => {
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
   if ((tray && !tray.isDestroyed()) || !global.lx.appSetting['tray.enable']) return
 
   // 托盘
   tray = new Tray(nativeImage.createFromPath(getIconPath(global.lx.appSetting['tray.themeId'])))
-
-  // tray.setToolTip('LX Music')
-  // createMenu()
+  tray.setContextMenu(null) // 禁用系统原生菜单，改用自定义浮层
   tray.setIgnoreDoubleClickEvents(true)
+  tray.on('right-click', (_, bounds) => {
+    if (bounds) showTrayMenu(bounds)
+    else showTrayMenu()
+  })
+  // 预先创建并加载浮层窗口，首次右键即可零延迟弹出
+  ensureTrayMenuWindow()
   if (isWin) {
     tray.on('click', () => {
+      hideTrayMenu()
       showMainWindow()
     })
   }
 }
 
 export const destroyTray = () => {
+  hideTrayMenu()
+  if (trayMenuWin && !trayMenuWin.isDestroyed()) {
+    trayMenuWin.destroy()
+    trayMenuWin = null
+  }
   if (!tray) return
   tray.destroy()
   isEnableTray = false
@@ -167,132 +412,6 @@ export const destroyTray = () => {
 
 const handleUpdateConfig = (setting: Partial<LX.AppSetting>) => {
   global.lx.event_app.update_config(setting)
-}
-
-const createPlayerMenu = () => {
-  let menu: Electron.MenuItemConstructorOptions[] = []
-  menu.push(playerState.play ? {
-    label: i18n.getMessage('pause'),
-    click() {
-      sendTaskbarButtonClick('pause')
-    },
-  } : {
-    label: i18n.getMessage('play'),
-    click() {
-      sendTaskbarButtonClick('play')
-    },
-  })
-  menu.push({
-    label: i18n.getMessage('prev'),
-    click() {
-      sendTaskbarButtonClick('prev')
-    },
-  })
-  menu.push({
-    label: i18n.getMessage('next'),
-    click() {
-      sendTaskbarButtonClick('next')
-    },
-  })
-  menu.push(playerState.collect ? {
-    label: i18n.getMessage('uncollect'),
-    click() {
-      sendTaskbarButtonClick('unCollect')
-    },
-  } : {
-    label: i18n.getMessage('collect'),
-    click() {
-      sendTaskbarButtonClick('collect')
-    },
-  })
-  return menu
-}
-
-export const createMenu = () => {
-  if (!tray) return
-  let menu: Electron.MenuItemConstructorOptions[] = createPlayerMenu()
-  if (playerState.empty) for (const m of menu) m.enabled = false
-  menu.push({ type: 'separator' })
-  menu.push(global.lx.appSetting['desktopLyric.enable']
-    ? {
-        label: i18n.getMessage('hide_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.enable': false })
-        },
-      }
-    : {
-        label: i18n.getMessage('show_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.enable': true })
-        },
-      })
-  menu.push(global.lx.appSetting['desktopLyric.isLock']
-    ? {
-        label: i18n.getMessage('unlock_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.isLock': false })
-        },
-      }
-    : {
-        label: i18n.getMessage('lock_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.isLock': true })
-        },
-      })
-  menu.push(global.lx.appSetting['desktopLyric.isAlwaysOnTop']
-    ? {
-        label: i18n.getMessage('untop_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.isAlwaysOnTop': false })
-        },
-      }
-    : {
-        label: i18n.getMessage('top_win_lyric'),
-        click() {
-          handleUpdateConfig({ 'desktopLyric.isAlwaysOnTop': true })
-        },
-      })
-  if (isMac) {
-    menu.push({ type: 'separator' })
-    menu.push(isShowStatusBarLyric
-      ? {
-          label: i18n.getMessage('hide_statusbar_lyric'),
-          click() {
-            handleUpdateConfig({ 'player.isShowStatusBarLyric': false })
-          },
-        }
-      : {
-          label: i18n.getMessage('show_statusbar_lyric'),
-          click() {
-            handleUpdateConfig({ 'player.isShowStatusBarLyric': true })
-          },
-        })
-  }
-  menu.push({ type: 'separator' })
-  if (isExistMainWindow()) {
-    const isShow = isShowMainWindow()
-    menu.push(isShow
-      ? {
-          label: i18n.getMessage('hide_win_main'),
-          click() {
-            hideMainWindow()
-          },
-        }
-      : {
-          label: i18n.getMessage('show_win_main'),
-          click() {
-            showMainWindow()
-          },
-        })
-  }
-  menu.push({
-    label: i18n.getMessage('exit'),
-    click() {
-      quitApp()
-    },
-  })
-  const contextMenu = Menu.buildFromTemplate(menu)
-  tray.setContextMenu(contextMenu)
 }
 
 export const setTrayImage = (themeId: number) => {
@@ -381,6 +500,8 @@ export default () => {
   global.lx.event_app.on('system_theme_change', () => {
     if (global.lx.appSetting['tray.themeId'] != TRAY_AUTO_ID) return
     setTrayImage(global.lx.appSetting['tray.themeId'])
+    // 托盘菜单「跟随系统主题」模式也需要即时切换
+    syncTrayMenu()
   })
 
   global.lx.event_app.on('player_status', (status) => {
@@ -419,5 +540,7 @@ export default () => {
       updated = true
     }
     if (updated) init()
+    // 播放进度、封面取色等高频状态直接同步到可见的托盘浮层
+    syncTrayMenu()
   })
 }

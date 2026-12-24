@@ -42,8 +42,8 @@ export const resolveCoverColors = async({ url, loadImage, extractPalette, cache 
     // 跨域污染 canvas / 图片加载失败 → 交给调用方保留主题色回退
     result = null
   }
-  // 失败也缓存（null），避免同一张坏图反复重试
-  if (cache.size > 120) cache.clear()
+  // 失败也缓存（null），避免同一张坏图反复重试；超出上限淘汰最旧条目而非全清
+  if (cache.size > 120) cache.delete(cache.keys().next().value)
   cache.set(url, result)
   return result
 }

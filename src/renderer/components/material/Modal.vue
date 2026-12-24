@@ -284,7 +284,11 @@ export default {
   display: flex;
   flex-flow: column nowrap;
   z-index: 100;
-  background-color: var(--ui-elevated, var(--color-content-background));
+  // Luminous Harmonic: 统一磨砂玻璃浮窗（半透明 + 背景模糊）。保留最低 72% 表面不透明度，
+  // 防止「卡片透明度」调低时弹窗文字被壁纸干扰；同时绝不改变背后背景本身的透明度。
+  background-color: color-mix(in srgb, var(--ui-elevated, var(--color-content-background)) calc(max(var(--glass-alpha, .8), .72) * 100%), transparent);
+  backdrop-filter: blur(var(--glass-blur-strong, 32px)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong, 32px)) saturate(1.4);
   color: var(--ui-text, var(--color-font));
   border: 1px solid var(--ui-border, var(--glass-stroke));
 }
@@ -301,6 +305,8 @@ export default {
       color-mix(in srgb, var(--color-primary) 6%, transparent) 48%,
       color-mix(in srgb, var(--color-content-background) 55%, transparent) 100%),
     color-mix(in srgb, var(--glass-surface-strong, var(--color-content-background)) calc(var(--glass-alpha, .8) * 100%), transparent);
+  backdrop-filter: blur(var(--glass-blur-strong, 32px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong, 32px)) saturate(1.5);
   border: 1px solid color-mix(in srgb, var(--color-primary) 16%, transparent);
   box-shadow:
     0 24px 70px -18px color-mix(in srgb, var(--color-primary) 45%, rgba(0, 0, 0, 0.45)),

@@ -680,6 +680,11 @@ declare global {
       'playDetail.waveProgress': boolean
       'playDetail.layout': 'standard' | 'split'
       'playDetail.windowControls': 'always' | 'auto'
+      /**
+       * 播放详情页-底部播放控制按钮（上一首/播放暂停/下一首）显示方式
+       * always: 常驻显示; auto: 鼠标移入控制区时显示
+       */
+      'playDetail.playControls': 'always' | 'auto'
       'list.localCoverOnline': boolean
 
       /**
@@ -826,6 +831,11 @@ declare global {
        * 托盘主题id
        */
       'tray.themeId': number
+
+      /**
+       * 托盘右键菜单主题：auto 跟随系统 / dark 深色 / light 浅色
+       */
+      'tray.menuTheme': 'auto' | 'dark' | 'light'
 
       /**
        * 同步服务模式

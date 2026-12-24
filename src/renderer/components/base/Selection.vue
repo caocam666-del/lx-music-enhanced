@@ -59,10 +59,10 @@ export default {
     },
     label() {
       if (this.modelValue == null) return ''
-      if (this.itemName == null) return this.modelValue
+      if (this.itemName == null || !this.itemKey) return String(this.modelValue)
       const item = this.list[this.activeIndex]
-      if (!item) return ''
-      return item[this.itemName]
+      // 列表尚未加载或找不到匹配项时兜底显示原始值，避免下拉框文字空白
+      return item?.[this.itemName] ? String(item[this.itemName]) : String(this.modelValue)
     },
   },
   mounted() {
@@ -142,10 +142,11 @@ export default {
   padding: 0 10px;
   transition: background-color @transition-normal;
   height: @selection-height;
-  // line-height: 27px;
   line-height: 1.5;
   box-sizing: border-box;
-  color: var(--color-button-font);
+  // Luminous Harmonic: 下拉框正文用 --color-font，避免浅底上 --color-button-font（90% 主色）看不清
+  color: var(--color-font);
+  font-weight: 500;
   border-radius: @form-radius;
   cursor: pointer;
   display: flex;
@@ -182,6 +183,8 @@ export default {
   // Luminous Harmonic: 浮层统一公式 (surface-strong × --glass-alpha), 替代 100% 实色
   background-color: color-mix(in srgb, var(--glass-surface-strong, var(--color-content-background)) calc(var(--glass-alpha, .8) * 100%), transparent);
   backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.3);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.3);
+  border: 1px solid var(--glass-stroke, transparent);
   opacity: 0;
   transform: scaleY(0) translateY(0);
   transform-origin: 0 (@selection-height / 2) 0;
@@ -201,6 +204,7 @@ export default {
   outline: none;
   transition: background-color @transition-normal;
   background-color: transparent;
+  color: var(--color-font);
   box-sizing: border-box;
   .mixin-ellipsis-1();
 
@@ -211,7 +215,8 @@ export default {
     background-color: var(--color-button-background-active);
   }
   &.active {
-    color: var(--color-button-font);
+    color: var(--color-primary);
+    font-weight: 600;
   }
 }
 

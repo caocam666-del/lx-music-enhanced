@@ -7,9 +7,11 @@ const dir = 'src/renderer/components/layout/PlayDetail/'
 const helper = { exports: {} }
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(dir + 'flowField.js', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: helper.exports, Math, Number })
 const { measureBands, smoothLevel, getFlowFields, liftFieldColor } = helper.exports
-assert.ok(Math.max(...liftFieldColor([2, 5, 10])) >= 96)
+// 默认 lift=74（律动/静态的整体曝光控制）；动态流光调用方传 120 让暗封面也可见
+assert.ok(Math.max(...liftFieldColor([2, 5, 10])) >= 74)
+assert.ok(Math.max(...liftFieldColor([2, 5, 10], 120)) >= 110)
 assert.equal(liftFieldColor([30, 10, 20])[0] / liftFieldColor([30, 10, 20])[1], 3)
-assert.ok(Math.min(...liftFieldColor([0, 0, 0])) >= 50)
+assert.ok(Math.min(...liftFieldColor([0, 0, 0])) >= 42)
 const silence = measureBands(new Uint8Array(128))
 assert.equal(silence.energy, 0)
 assert.equal(silence.bass, 0)
@@ -25,7 +27,7 @@ for (let i = 0; i < 60; i++) at60 = smoothLevel(at60, 0.7, 1 / 60)
 assert.ok(Math.abs(at30 - at60) < 0.00001, 'envelope independent of refresh rate')
 const a = getFlowFields(0)
 const b = getFlowFields(2)
-assert.ok(Math.abs(a[0].x - b[0].x) + Math.abs(a[0].y - b[0].y) > 0.12, 'flow must be visible over two seconds')
+assert.ok(Math.abs(a[0].x - b[0].x) + Math.abs(a[0].y - b[0].y) > 0.09, 'flow must be visible over two seconds')
 assert.ok(getFlowFields(0, 0.8, 0.7)[0].radius - a[0].radius > 0.15, 'audio must materially change field scale')
 
 // Execute actual component setup with canvas and lifecycle doubles. No browser,

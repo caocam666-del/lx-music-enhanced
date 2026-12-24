@@ -9,11 +9,12 @@ import { computeDetailAccentStable, pickFlowAccent } from '@renderer/utils/detai
 const resolveDetailAccent = (): string => {
   // 详情页 computeDetailAccent 会优先取流光调色板最鲜艳色并提亮，
   // 播放栏/歌词/全局按钮都用它，保证色相饱和度一致。
+  // Luminous Harmonic: 全局封面取色与详情页设置彻底解绑，统一由 common.globalCoverColor 控制
   const accent = computeDetailAccentStable({
     coverAccent: coverAccent.value,
     palette: coverPalette.value,
-    backgroundMode: appSetting['playDetail.backgroundMode'],
-    uiAccent: appSetting['playDetail.uiAccent'],
+    backgroundMode: 'cover',
+    uiAccent: 'cover',
     hasCover: !!musicInfo.pic,
   })
   if (accent.accentBright && !accent.accentBright.includes('var(')) return accent.accentBright
@@ -74,8 +75,6 @@ export default () => {
     coverAccent,
     // 流光调色板变化（换歌/重新取色）时同步刷新主界面强调色
     coverPalette,
-    () => appSetting['playDetail.backgroundMode'],
-    () => appSetting['playDetail.uiAccent'],
     themeId,
     themeShouldUseDarkColors,
   ], update, { flush: 'post' })

@@ -139,7 +139,23 @@ export default {
     const sizeTitle = computed(() => `${t('lyric_fab__fontsize')} ${fontSize.value}% (${t('lyric_fab__left_plus')})`)
     const weightTitle = computed(() => `${t('lyric_fab__fontweight')} ${fontWeight.value} (${t('lyric_fab__left_plus')})`)
 
-    const accentStyle = computed(() => (props.accent ? { '--fab-accent': props.accent } : {}))
+    // 强调色可能是浅黄/亮粉等浅色：激活态用强调色做底时，前景必须按亮度选深色或白色，
+    // 否则「亮黄底 + 白图标」在详情页流光背景上几乎看不清。
+    const accentOnColor = computed(() => {
+      const rgb = String(props.accent || '').match(/[\d.]+/g)?.slice(0, 3).map(Number)
+      if (!rgb || rgb.length < 3 || rgb.some(v => !Number.isFinite(v))) return '#ffffff'
+      const luminance = rgb
+        .map(v => {
+          const s = Math.min(1, Math.max(0, v / 255))
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        })
+        .reduce((total, v, index) => total + v * [0.2126, 0.7152, 0.0722][index], 0)
+      return luminance > 0.42 ? '#111318' : '#ffffff'
+    })
+    const accentStyle = computed(() => ({
+      ...(props.accent ? { '--fab-accent': props.accent } : {}),
+      '--fab-on-accent': accentOnColor.value,
+    }))
 
     const toggleTranslate = () => { updateSetting({ 'player.isShowLyricTranslation': !translateOn.value }) }
     const toggleBlur = () => { updateSetting({ 'playDetail.isLyricBlur': !blurOn.value }) }
@@ -186,10 +202,29 @@ export default {
   width: 0;
   height: 0;
   --fab-accent: var(--detail-accent-bright, var(--color-primary));
+  --fab-on-accent: #ffffff;
+  // 详情页流光背景（封面取色）整体偏暗、颜色杂乱：浮层固定用深色磨砂玻璃 + 高亮图标，
+  // 保证任何封面色/动态流光下图标都清晰可见；强调色只用于悬停与激活态。
+  --fab-surface: rgb(18 20 27 / .86);
+  --fab-surface-2: rgb(26 29 38 / .94);
+  --fab-ink: rgb(255 255 255 / .96);
+  --fab-ink-soft: rgb(255 255 255 / .74);
+  --fab-stroke: rgb(255 255 255 / .18);
+  --fab-shadow: 0 12px 34px rgb(0 0 0 / .46), inset 0 1px 0 rgb(255 255 255 / .10);
   opacity: 0;
   pointer-events: none;
   transition: opacity .18s ease;
   -webkit-app-region: no-drag;
+}
+// 详情页使用「适配当前主题色」时背景随主题明暗变化：浮层改为跟随主题的表面与前景色，
+// 浅色主题下不再是「浅底 + 亮色图标」的低对比组合。
+:global(.themeBackground) .root {
+  --fab-surface: color-mix(in srgb, var(--color-content-background) 88%, transparent);
+  --fab-surface-2: color-mix(in srgb, var(--color-content-background) 96%, transparent);
+  --fab-ink: var(--color-font);
+  --fab-ink-soft: var(--color-font-label);
+  --fab-stroke: var(--glass-stroke-strong, rgb(0 0 0 / .14));
+  --fab-shadow: 0 12px 34px rgb(0 0 0 / .18), inset 0 1px 0 rgb(255 255 255 / .5);
 }
 // 纯 CSS 驱动显隐：指针在歌词面板（含浮层自身，因为浮层是面板的子节点）内即显示。
 // 展开态自身也保持可见 —— 避免点开的瞬间指针恰好落在面板外导致浮层立刻消失；
@@ -202,17 +237,21 @@ export default {
 .fab, .item {
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--fab-accent) 22%, transparent);
-  background: color-mix(in srgb, var(--color-content-background, #20242c) 66%, transparent);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  color: var(--fab-accent);
+  border: 1px solid var(--fab-stroke);
+  background: var(--fab-surface);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  color: var(--fab-ink);
   cursor: pointer;
   // hover 只改颜色/阴影，绝不做 transform 缩放（缩放会让光标在边缘反复进出）
-  transition: background-color .16s ease, box-shadow .16s ease;
-  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  &:hover { background: color-mix(in srgb, var(--fab-accent) 26%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--fab-accent) 28%, transparent); }
-  &:active { background: color-mix(in srgb, var(--fab-accent) 36%, transparent); }
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  &:hover {
+    color: var(--fab-ink);
+    background: color-mix(in srgb, var(--fab-accent) 34%, var(--fab-surface-2));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--fab-accent) 62%, transparent), 0 4px 14px rgb(0 0 0 / .28);
+  }
+  &:active { background: color-mix(in srgb, var(--fab-accent) 48%, var(--fab-surface-2)); }
 }
 .fab {
   position: absolute;
@@ -221,6 +260,14 @@ export default {
   width: 38px;
   height: 38px;
   border-radius: 50%;
+  background: var(--fab-surface-2);
+  box-shadow: var(--fab-shadow);
+  color: var(--fab-ink);
+  &:hover {
+    color: var(--fab-on-accent);
+    background: var(--fab-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--fab-accent) 70%, transparent), 0 6px 18px rgb(0 0 0 / .34);
+  }
 }
 .panel {
   position: absolute;
@@ -231,12 +278,12 @@ export default {
   align-items: center;
   gap: 2px;
   padding: 7px 6px;
-  border: 1px solid color-mix(in srgb, var(--fab-accent) 20%, transparent);
+  border: 1px solid var(--fab-stroke);
   border-radius: 20px;
-  background: color-mix(in srgb, var(--color-content-background, #20242c) 68%, transparent);
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  box-shadow: 0 8px 28px rgb(0 0 0 / .22);
+  background: var(--fab-surface-2);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow: var(--fab-shadow);
 }
 .item {
   width: 36px;
@@ -246,7 +293,14 @@ export default {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  &.active { background: color-mix(in srgb, var(--fab-accent) 24%, transparent); color: var(--fab-accent); }
+  color: var(--fab-ink);
+  // 激活态：实心强调色底 + 按强调色亮度自动选出的深/白前景，对比度有保证
+  &.active {
+    background: var(--fab-accent);
+    color: var(--fab-on-accent);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--fab-accent) 42%, transparent);
+    &:hover { background: var(--fab-accent); color: var(--fab-on-accent); }
+  }
 }
 .glyph { font-size: 16px; font-weight: 600; line-height: 1; }
 .bold { font-weight: 900; }

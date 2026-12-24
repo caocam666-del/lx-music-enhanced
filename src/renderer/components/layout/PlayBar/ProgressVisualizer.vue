@@ -69,7 +69,7 @@ let _lastColorSample = 0
 const resolveColors = cvs => {
   const now = Date.now()
   const style = getComputedStyle(cvs)
-  const accentVar = style.getPropertyValue('--detail-accent-color').trim()
+  const accentVar = style.getPropertyValue('--player-accent').trim()
   const colorStr = style.color
   if (_cachedThemeColor && accentVar === _cachedAccentVar && colorStr === _cachedColorStr && now - _lastColorSample < 300) {
     return { themeColor: _cachedThemeColor }
@@ -317,6 +317,6 @@ onBeforeUnmount(() => {
   border-radius: var(--lx-radius, 12px);
   overflow: hidden;
   // Luminous Harmonic: 详情页打开时跟随 accent (封面/主题色), 关闭回退主色
-  color: var(--detail-accent-color, var(--color-primary, #4a8eff));
+  color: var(--player-accent, var(--color-primary, #4a8eff));
 }
 </style>

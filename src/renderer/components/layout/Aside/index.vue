@@ -131,8 +131,8 @@ const toggleCollapse = () => {
 
 .brandSub {
   font-size: 11px;
+  // Luminous Harmonic: 不再叠加 opacity:.7（--color-font-label 已保证对比度）
   color: var(--color-font-label);
-  opacity: 0.7;
   margin: 2px 0 0 0;
   letter-spacing: 0.02em;
 }

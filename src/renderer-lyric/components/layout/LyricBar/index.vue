@@ -19,7 +19,7 @@
     <!-- 右：当前行 / 下一行（整列上移一行：旧句滑出、下一句顶上成为当前行） -->
     <div :class="$style.lyricArea">
       <div v-if="barRows.length" :class="$style.lrcViewport">
-        <div :class="$style.lrcTrack" :style="trackStyle">
+        <div :class="$style.lrcTrack" :style="trackStyle" @transitionend="handleBarTransitionEnd">
           <div
             v-for="row in barRows"
             :key="row.key"
@@ -94,74 +94,135 @@ export default {
     })
 
     /**
-     * 整列上移一行（与会话里灵动岛用同一套做法）。
+     * 整列上移一行。
      *
-     * 换行时先把「旧当前行 + 新当前行 + 新下一行」一起渲染，再用 transform
-     * 把整列上移一行：旧句从顶部滑出、下一句顶上来成为当前行、再下一句补在底部。
-     * 动画结束后提交成新窗口并关闭过渡复位（所以看不出接缝）。
-     *
-     * 为什么不用 transition-group：enter 只能让新行自己滑入，旧行是瞬间消失的，
-     * 看不到"被顶上去"的连续动作。
+     * 行使用稳定的 key（'l' + 行号）：换行时「下一行」的 DOM 节点直接被复用为
+     * 「当前行」，只做字号/颜色过渡，不再整行销毁重建 —— 之前重建会让下一行
+     * 在动画开始的一瞬间突然变大变亮，再整列上移，观感上就是闪烁/弹跳。
+     * 只有逐行前进才做上移动画；跳转、回退、多行变化直接切换，避免叠加动画。
      */
-    const MARQUEE_MS = 360
+    const MARQUEE_MS = 320
+    const MARQUEE_EASE = 'cubic-bezier(.4, 0, .2, 1)'
     const barRows = ref([])
     const barShift = ref(0)
     const barAnimate = ref(false)
     let barTimer = 0
     /** 过渡代次：残留的 rAF/定时器回调看到代次对不上就放弃，避免把旧状态写回去 */
     let barGen = 0
+    /** 稳定停在视口顶部的行号 */
+    let displayLine = -1
+    /** 正在进行的上移动画目标行号 */
+    let animTargetLine = -1
+
+    const lineText = (index) => {
+      const line = lyric.lines[index]
+      if (line) return line.text
+      return index === lyric.line ? (lyric.text ?? '') : ''
+    }
 
     /**
      * live = 这一行是否"实时渲染逐字进度"。
-     *
-     * 关键：逐字进度（curSegments）是每帧变的，而行结构只在换行时重建。
-     * 如果只在换行时把 segments 快照进去，进度就会冻结在那一瞬间
-     * （表现为"只高亮前一两个字就卡住"）。所以给当前行打 live 标记，
-     * 由下面的 watcher 把最新的 segments 就地写进去。
-     * 过渡期间滑出去的那一行不再 live（它属于上一句）。
+     * 逐字进度每帧变化，行结构只在换行时重建；给当前行打 live 标记，
+     * 由下面的 watcher 把最新 segments 就地写进去。滑出去的那一行不再 live。
      */
-    const buildRows = () => {
-      const line = lyric.line
-      const rows = [{ key: 'c' + line, text: curText.value, segs: curSegments.value, role: 'cur', live: true }]
-      if (nextText.value) rows.push({ key: 'n' + line, text: nextText.value, segs: [], role: 'next', live: false })
+    const makeRow = (lineIndex, role, live, segs) => ({
+      key: 'l' + lineIndex,
+      role,
+      live,
+      text: lineText(lineIndex),
+      segs: live ? (segs ?? curSegments.value) : [],
+    })
+
+    const rowsForLine = (lineIndex) => {
+      const rows = [makeRow(lineIndex, 'cur', true)]
+      const next = lineText(lineIndex + 1)
+      if (next) rows.push({ key: 'l' + (lineIndex + 1), role: 'next', live: false, text: next, segs: [] })
       return rows
+    }
+
+    /** 过渡结束后原子提交新窗口，先关 transition 再复位 transform，避免回弹 */
+    const commitBarRows = (gen, targetLine) => {
+      if (gen !== barGen) return
+      clearTimeout(barTimer)
+      barTimer = 0
+      barAnimate.value = false
+      barRows.value = rowsForLine(targetLine)
+      barShift.value = 0
+      displayLine = targetLine
+      animTargetLine = -1
+    }
+    const handleBarTransitionEnd = (event) => {
+      if (event?.propertyName !== 'transform' || !barShift.value) return
+      commitBarRows(barGen, animTargetLine >= 0 ? animTargetLine : lyric.line)
     }
 
     watch(() => lyric.line, () => {
       clearTimeout(barTimer)
       const gen = ++barGen
-      const prev = barRows.value
-      const next = buildRows()
-      if (!next.length) {
+      const line = lyric.line
+      if (!lyric.lines.length) {
         barRows.value = []
         barShift.value = 0
         barAnimate.value = false
+        displayLine = line
+        animTargetLine = -1
         return
       }
-      if (!prev.length) {
-        barRows.value = next
+      // 上一段动画未结束又换行：先瞬间落到它的目标状态，避免两段动画叠加造成跳动
+      if (barAnimate.value || barShift.value) {
+        const snapLine = animTargetLine >= 0 ? animTargetLine : displayLine
+        barAnimate.value = false
+        barRows.value = rowsForLine(snapLine)
+        barShift.value = 0
+        displayLine = snapLine
+        animTargetLine = -1
+      }
+      if (displayLine < 0) {
+        displayLine = line
+        barRows.value = rowsForLine(line)
         return
       }
-      // 过渡：旧当前行留在最上面被顶出（不再 live），其余用新窗口的行
-      barRows.value = [{ ...prev[0], live: false }, ...next]
-      barShift.value = 0
-      barAnimate.value = false
-      // 先提交「起点 + transition」，再下一帧改 transform，浏览器才有插值区间
-      requestAnimationFrame(() => {
-        if (gen !== barGen) return
-        barAnimate.value = true
+      if (line === displayLine) {
+        barRows.value = rowsForLine(line)
+        return
+      }
+      if (line === displayLine + 1) {
+        animTargetLine = line
+        // 旧当前行保留已有逐字片段（不再更新）+ 新当前行复用原 next 行的 DOM + 新下一行
+        const prevRows = barRows.value
+        let leavingRow
+        for (const row of prevRows) {
+          if (row.key === 'l' + displayLine) {
+            leavingRow = row
+            break
+          }
+        }
+        const rows = [
+          leavingRow ? { ...leavingRow, role: 'cur', live: false } : makeRow(displayLine, 'cur', false, []),
+          makeRow(line, 'cur', true),
+        ]
+        const nextText = lineText(line + 1)
+        if (nextText) rows.push({ key: 'l' + (line + 1), role: 'next', live: false, text: nextText, segs: [] })
+        barRows.value = rows
+        barShift.value = 0
+        barAnimate.value = false
+        // 下一帧同时开启过渡与位移：从稳态的 translateY(0) 平滑过渡到 -1 行
         requestAnimationFrame(() => {
           if (gen !== barGen) return
           if (!barRows.value.length) return
+          barAnimate.value = true
           barShift.value = 1
-          barTimer = setTimeout(() => {
-            if (gen !== barGen) return
-            barRows.value = buildRows()
-            barShift.value = 0
-            barAnimate.value = false
-          }, MARQUEE_MS)
+          // 兜底延时略长于动画，确保 transition 完全结束后再复位
+          barTimer = setTimeout(() => { commitBarRows(gen, line) }, MARQUEE_MS + 140)
         })
-      })
+        return
+      }
+      // 跳转 / 回退 / 多行变化：直接切换，不做上移动画
+      displayLine = line
+      animTargetLine = -1
+      barRows.value = rowsForLine(line)
+      barShift.value = 0
+      barAnimate.value = false
     }, { immediate: true })
 
     // 逐字进度：实时写进 live 那一行（不重建行结构，所以不影响上移动画）
@@ -176,9 +237,13 @@ export default {
       barRows.value = next
     })
 
-    // 文本变化（同一行内）：原地更新，不做位移动画
+    // 文本变化（同一行内/歌词替换）：仅在稳定态且行号没变时同步。
+    // 换行时 lyric.line 已变、但 displayLine 还停在旧行（动画进行中），
+    // 这里若跟着重建会把三行滚动窗口重置回两行，整列上移后又复位 → 弹跳。
     watch([curText, nextText], () => {
-      if (!barShift.value) barRows.value = buildRows()
+      if (barAnimate.value || barShift.value) return
+      if (lyric.line !== displayLine) return
+      barRows.value = rowsForLine(lyric.line)
     })
 
     onBeforeUnmount(() => {
@@ -191,7 +256,7 @@ export default {
         ? `translateY(calc(-${barShift.value} * var(--bar-row-h, 19px)))`
         : 'none',
       transition: barAnimate.value
-        ? `transform ${MARQUEE_MS}ms cubic-bezier(.33, 1, .68, 1)`
+        ? `transform ${MARQUEE_MS}ms ${MARQUEE_EASE}`
         : 'none',
     }))
 
@@ -336,6 +401,7 @@ export default {
       nextText,
       barRows,
       trackStyle,
+      handleBarTransitionEnd,
       barStyles,
       ctxStyles,
       handleContextMenu,
@@ -459,8 +525,8 @@ export default {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  // 顶上来时字号会从"下一行"变成"当前行"，过渡一下更连贯
-  transition: font-size .3s ease, color .3s ease;
+  // 顶上来时字号会从"下一行"变成"当前行"，与整列上移使用同一时长/缓动，避免两种节奏
+  transition: font-size .32s cubic-bezier(.4, 0, .2, 1), color .32s cubic-bezier(.4, 0, .2, 1);
 }
 .word {
   color: var(--color-lyric-unplay, var(--detail-font-bright, rgba(255, 255, 255, 0.9)));
@@ -478,7 +544,7 @@ export default {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  transition: font-size .3s ease;
+  transition: font-size .32s cubic-bezier(.4, 0, .2, 1);
 }
 .emptyLine {
   color: var(--lyric-text-muted);

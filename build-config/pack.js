@@ -27,8 +27,18 @@ const { Worker, isMainThread, parentPort } = require('worker_threads')
 
 function build() {
   console.time('build')
-  // Luminous Harmonic: safe-delete 阻止批量删除，跳过清理直接用增量构建
-  // del.sync(['dist/**', 'build/**'])
+  // Luminous Harmonic: 构建前清理上一轮 dist 产物，避免多次增量构建堆积旧 hash chunk 与 source map
+  // （此前注释掉 del.sync 导致 app.asar 从 32MB 膨胀到 53MB）；逐项删除并容错，不碰 build/ 安装包
+  const distDir = path.join(__dirname, '..', 'dist')
+  if (fs.existsSync(distDir)) {
+    for (const name of fs.readdirSync(distDir)) {
+      try {
+        fs.rmSync(path.join(distDir, name), { recursive: true, force: true })
+      } catch (err) {
+        console.warn('[pack] 跳过无法清理的旧产物:', name, err.message)
+      }
+    }
+  }
 
   const spinners = new Spinnies({ color: 'blue' })
   spinners.add('main', { text: 'main building' })

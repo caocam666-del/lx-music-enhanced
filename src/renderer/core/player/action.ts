@@ -1,5 +1,5 @@
 import { isEmpty, setPause, setPlay, setResource, setStop, setCrossfadeRequestHandler } from '@renderer/plugins/player'
-import { isPlay, playedList, playInfo, playMusicInfo, tempPlayList, musicInfo as _musicInfo } from '@renderer/store/player/state'
+import { isPlay, playedList, playInfo, playMusicInfo, tempPlayList, musicInfo as _musicInfo, isCollected } from '@renderer/store/player/state'
 import {
   getList,
   clearPlayedList,
@@ -131,6 +131,7 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
 
     // 服务器繁忙 / 断网 / 单源超时：属于非致命错误, 歌曲本身没问题 → 短延时重试有限次
     if (isNonFatalError(err) && nonFatalRetryed < NON_FATAL_RETRY_LIMIT) {
+      // eslint-disable-next-line @typescript-eslint/promise-function-async
       return delayRetry(musicInfo, isRefresh).then(url => {
         if (url == null && !window.lx.isPlayedStop && !diffCurrentMusicInfo(musicInfo)) {
           return getMusicPlayUrl(musicInfo, isRefresh, isRetryed, nonFatalRetryed + 1)
@@ -722,6 +723,7 @@ export const togglePlay = () => {
  */
 export const collectMusic = () => {
   if (!playMusicInfo.musicInfo) return
+  isCollected.value = true
   void addListMusics(loveList.id, ['progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo : playMusicInfo.musicInfo])
 }
 
@@ -730,6 +732,7 @@ export const collectMusic = () => {
  */
 export const uncollectMusic = () => {
   if (!playMusicInfo.musicInfo) return
+  isCollected.value = false
   void removeListMusics({ listId: loveList.id, ids: ['progress' in playMusicInfo.musicInfo ? playMusicInfo.musicInfo.metadata.musicInfo.id : playMusicInfo.musicInfo.id] })
 }
 

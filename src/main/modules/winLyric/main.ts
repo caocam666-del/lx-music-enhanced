@@ -1,7 +1,9 @@
 import path from 'node:path'
+import { execFile } from 'node:child_process'
 import { BrowserWindow, screen } from 'electron'
 import { debounce, getPlatform, isWin } from '@common/utils'
 import { initWindowSize, minHeight, minWidth } from './utils'
+import { getTaskbarBoundsForDisplay, type TaskbarRect } from './taskbarBounds'
 import { mainSend } from '@common/mainIpc'
 import { encodePath } from '@common/utils/electron'
 
@@ -365,34 +367,87 @@ export const stopIslandCursorWatch = () => {
   islandCursorMissCount = 0
 }
 
+let taskbarRects: TaskbarRect[] | null = null
+let taskbarRectsAt = 0
+let taskbarQueryPending = false
+const TASKBAR_QUERY_INTERVAL = 30000
+
+/**
+ * 查询真实的 Windows 任务栏窗口矩形（Shell_TrayWnd / Shell_SecondaryTrayWnd）。
+ *
+ * 为什么不能只看 workArea：MiniDock 等 AppBar 工具会通过 SHAppBarMessage 占用一条
+ * 屏幕空间，使 workArea 向上收缩。若歌词条按「workArea 缺口」来定位，就会被一起
+ * 顶到 AppBar 上方（用户反馈「开启 MiniDock 后任务栏歌词被向上顶一段」）。
+ * 任务栏本身始终贴在屏幕边缘，读取它的窗口矩形才能始终覆盖在真正的任务栏上。
+ * 坐标空间与 Electron 的 DIP 一致（PowerShell 进程默认 DPI 不感知，Windows 会做缩放映射）。
+ */
+const TASKBAR_QUERY_SCRIPT = [
+  'Add-Type @"',
+  'using System;',
+  'using System.Collections.Generic;',
+  'using System.Runtime.InteropServices;',
+  'using System.Text;',
+  'public class LxTaskbarProbe {',
+  '  public delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);',
+  '  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }',
+  '  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr lParam);',
+  '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);',
+  '  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);',
+  '  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);',
+  '  public static string Dump() {',
+  '    var list = new List<string>();',
+  '    EnumWindows((h, l) => {',
+  '      var sb = new StringBuilder(64);',
+  '      GetClassName(h, sb, 64);',
+  '      var cls = sb.ToString();',
+  '      if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") {',
+  '        RECT r; GetWindowRect(h, out r);',
+  '        int w = r.Right - r.Left, hh = r.Bottom - r.Top;',
+  '        if (w > 0 && hh > 0) list.Add(r.Left + "," + r.Top + "," + w + "," + hh + "," + (IsWindowVisible(h) ? "1" : "0"));',
+  '      }',
+  '      return true;',
+  '    }, IntPtr.Zero);',
+  '    return string.Join(";", list);',
+  '  }',
+  '}',
+  '"@',
+  '[LxTaskbarProbe]::Dump()',
+].join('\n')
+
+const parseTaskbarRects = (output: string): TaskbarRect[] => {
+  return output.trim().split(';').map(part => {
+    const [x, y, width, height, visible] = part.split(',').map(Number)
+    return { x, y, width, height, visible: visible === 1 }
+  }).filter(rect => Number.isFinite(rect.x) && Number.isFinite(rect.y) && rect.width > 0 && rect.height > 0)
+}
+
+const queryTaskbarRects = (force = false) => {
+  if (!isWin || taskbarQueryPending) return
+  const now = Date.now()
+  if (!force && now - taskbarRectsAt < TASKBAR_QUERY_INTERVAL) return
+  taskbarRectsAt = now
+  taskbarQueryPending = true
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', TASKBAR_QUERY_SCRIPT], {
+    windowsHide: true,
+    timeout: 6000,
+    encoding: 'utf8',
+  }, (err, stdout) => {
+    taskbarQueryPending = false
+    if (err ?? !stdout) return
+    const next = parseTaskbarRects(stdout)
+    if (!next.length) return
+    const changed = JSON.stringify(next) !== JSON.stringify(taskbarRects)
+    taskbarRects = next
+    if (changed && isTaskbarMode && browserWindow) reanchorTaskbar()
+  })
+}
+
 const getTaskbarBounds = (requestedWidth = 520, anchor?: Electron.Point): Electron.Rectangle => {
   const display = anchor ? screen.getDisplayNearestPoint(anchor) : screen.getPrimaryDisplay()
-  const { bounds, workArea } = display
-  const gaps = {
-    left: workArea.x - bounds.x,
-    top: workArea.y - bounds.y,
-    right: bounds.x + bounds.width - workArea.x - workArea.width,
-    bottom: bounds.y + bounds.height - workArea.y - workArea.height,
-  }
-  const taskbarSide = Object.entries(gaps).sort((a, b) => b[1] - a[1])[0][0]
-  if (taskbarSide == 'left' || taskbarSide == 'right') {
-    const width = Math.max(40, Math.max(gaps.left, gaps.right))
-    return {
-      x: taskbarSide == 'left' ? bounds.x : workArea.x + workArea.width,
-      // 任务栏歌词要「顶到最左」：横向任务栏从 workArea 左缘起，纵向任务栏从顶端起
-      y: workArea.y,
-      width,
-      height: Math.max(240, Math.min(requestedWidth, workArea.height)),
-    }
-  }
-  const taskbarHeight = Math.max(40, Math.max(gaps.top, gaps.bottom))
-  return {
-    // 原先 +60 的缩进导致没有顶到最左（用户反馈），改为紧贴 workArea 左缘
-    x: workArea.x,
-    y: taskbarSide == 'top' ? bounds.y : workArea.y + workArea.height,
-    width: Math.max(240, Math.min(requestedWidth, workArea.width)),
-    height: taskbarHeight,
-  }
+  const { bounds, needsQuery } = getTaskbarBoundsForDisplay(display, requestedWidth, taskbarRects)
+  // 还没拿到真实任务栏矩形时异步查询，查到后会触发 reanchorTaskbar 精确校正
+  if (needsQuery) queryTaskbarRects()
+  return bounds
 }
 
 export const reanchorTaskbar = () => {
@@ -408,6 +463,12 @@ export const reanchorTaskbar = () => {
   } finally {
     isTaskbarReanchoring = false
   }
+}
+
+/** workArea 变化（任务栏移动 / MiniDock 等 AppBar 启用或关闭）时刷新任务栏矩形并重新定位 */
+const handleTaskbarDisplayMetricsChanged = () => {
+  queryTaskbarRects(true)
+  reanchorTaskbar()
 }
 
 export const setTaskbarMenuVisible = (visible: boolean) => {
@@ -470,7 +531,7 @@ const winEvent = () => {
   browserWindow.on('closed', () => {
     if (browserWindow !== currentWindow) return
     if (isScreenListenerAttached) {
-      screen.removeListener('display-metrics-changed', reanchorTaskbar)
+      screen.removeListener('display-metrics-changed', handleTaskbarDisplayMetricsChanged)
       screen.removeListener('display-metrics-changed', reanchorIsland)
       isScreenListenerAttached = false
     }
@@ -488,7 +549,7 @@ const winEvent = () => {
 
   if (isWin || isIslandMode) {
     if (!isScreenListenerAttached) {
-      screen.on('display-metrics-changed', reanchorTaskbar)
+      screen.on('display-metrics-changed', handleTaskbarDisplayMetricsChanged)
       // Luminous Harmonic: 拔副屏/改分辨率后岛若跑到屏幕外, 自动复位
       screen.on('display-metrics-changed', reanchorIsland)
       isScreenListenerAttached = true
@@ -619,6 +680,8 @@ export const createWindow = () => {
   let isShowTaskbar = global.lx.appSetting['desktopLyric.isShowTaskbar']
   // Luminous Harmonic: 歌词条模式 — 覆盖在任务栏闲置区(任务栏左下角), 像任务栏原生歌词
   isTaskbarMode = isWin && global.lx.appSetting['desktopLyric.mode'] == 'bar'
+  // 刷新真实任务栏矩形（异步，查到后会自动重新定位歌词条）
+  if (isTaskbarMode) queryTaskbarRects(true)
   // Luminous Harmonic: 灵动岛模式 — 药丸形态, 由自己管理几何(贴边吸附 + 显示器跟随)
   isIslandMode = global.lx.appSetting['desktopLyric.mode'] == 'island'
   if (isTaskbarMode) {

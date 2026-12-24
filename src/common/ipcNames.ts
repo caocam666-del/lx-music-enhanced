@@ -72,6 +72,9 @@ const modules = {
     set_ignore_mouse_events: 'set_ignore_mouse_events',
     set_window_size: 'set_window_size',
 
+    // Luminous Harmonic: 自定义壁纸保存到 LxDatas 目录 (返回 file:// URL)，避免把大图 base64 存进 localStorage
+    save_wallpaper: 'save_wallpaper',
+
     handle_request: 'handle_request',
     cancel_request: 'cancel_request',
 

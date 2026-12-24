@@ -118,7 +118,8 @@ const handleSearch = (text) => {
   border-radius: 20px;
   transition: background-color @transition-normal, border-color @transition-normal, transform @transition-normal;
   cursor: pointer;
-  color: var(--color-button-font);
+  // Luminous Harmonic: 热搜/历史标签用高对比正文色，避免 --color-button-font 在深色/壁纸下看不清
+  color: var(--color-font);
   .mixin-ellipsis-1();
   max-width: 150px;
   font-size: 13px;
@@ -140,10 +141,10 @@ const handleSearch = (text) => {
   cursor: pointer;
   transition: @transition-normal;
   transition-property: color, opacity;
-  opacity: .3;
+  opacity: .65;
   &:hover {
     color: var(--color-primary-font-hover);
-    opacity: .8;
+    opacity: .9;
   }
   &:active {
     color: var(--color-primary-font-active);
@@ -164,9 +165,9 @@ const handleSearch = (text) => {
   gap: 12px;
   p {
     font-size: 22px;
+    // Luminous Harmonic: 不再叠加 opacity:.7（--color-font-label 已保证对比度）
     color: var(--color-font-label);
     text-align: center;
-    opacity: 0.7;
     &::before {
       content: '🎵';
       display: block;

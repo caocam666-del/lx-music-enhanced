@@ -50,7 +50,7 @@ export default {
      *  · 'theme'        → 无封面纹理，走详情页 .themeBackground 的配方（主题色多层径向渐变）
      */
     const colorSource = computed(() => setting['desktopLyric.island.colorSource'] ?? 'detail')
-    const coverUrl = computed(() => (musicInfo.pic || '').trim())
+    const coverUrl = computed(() => (musicInfo.pic ?? '').trim())
     const useCover = computed(() => colorSource.value != 'theme' && !!coverUrl.value)
     const showFlow = computed(() => flowMode.value != 'none' && useCover.value)
 

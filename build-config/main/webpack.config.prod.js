@@ -40,6 +40,10 @@ module.exports = merge(baseConfig, {
           from: path.join(__dirname, '../../src/common/theme/images/*').replace(/\\/g, '/'),
           to: path.join(__dirname, '../../dist/theme_images/[name][ext]'),
         },
+        {
+          from: path.join(__dirname, '../../src/main/modules/trayMenu'),
+          to: path.join(__dirname, '../../dist/tray-menu'),
+        },
       ],
     }),
     new webpack.DefinePlugin({

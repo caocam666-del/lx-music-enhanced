@@ -30,8 +30,9 @@
   background-position: center;
   background-repeat: no-repeat;
   transition: opacity 0.5s ease;
-  // Luminous Harmonic: 背景强度滑块 (设置页) — 以亮度自适应透明度为基准的倍率 (40 = 原行为)
-  opacity: calc(var(--lx-wallpaper-opacity, 0.4) * var(--lx-wallpaper-strength, 40) / 40);
+  // Luminous Harmonic: 背景强度滑块 (设置页) → --lx-wallpaper-alpha (0.55~1.0, 见 visualPreferences.ts)。
+  // 不再按壁纸平均亮度把亮色壁纸压到 0.28（浅色主题下几乎看不见）。
+  opacity: var(--lx-wallpaper-alpha, 0.73);
   // Luminous Harmonic: 背景模糊滑块 (设置页) — blur 采样会产生半透明毛边, 放大裁掉
   filter: blur(var(--lx-wallpaper-blur, 0px));
   transform: scale(calc(1 + var(--lx-wallpaper-blur, 0px) * 0.01));
@@ -65,6 +66,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: var(--lx-wallpaper-alpha, 0.73);
+  transition: opacity 0.5s ease;
 }
 
 // ---------- 流光背景 (3 个渐变球慢速漂移, GPU 加速) ----------
@@ -126,6 +129,18 @@
   }
 }
 
+// ---------- 自定义壁纸激活时: 只保留一层主题底色薄纱 ----------
+// 有壁纸时去掉主题渐变 (--background-image) 与三颗流光球，避免多层叠加把壁纸洗白/染色；
+// 唯一保留的蒙层是 #luminous-bg 的底色 (--lx-bg-alpha) 与可调的壁纸可读性蒙层。
+// 注意: 不能再用 #root 的同色背景叠加 (已改为透明)，否则浅色主题下白色会叠两层。
+html.has-wallpaper {
+  #luminous-bg {
+    background-image: none;
+
+    .blob { display: none; }
+  }
+}
+
 @keyframes luminous-drift-1 {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33%      { transform: translate(-12vw, 8vh) scale(1.12); }
@@ -142,8 +157,11 @@
 }
 
 // ---------- #root 透明, 让流光背景透过 ----------
+// Luminous Harmonic: 主题底色统一由 #luminous-bg 一层负责（受 --lx-bg-alpha 控制）。
+// 之前 #root 也画了一层同色背景，浅色主题 + 自定义壁纸时白色叠两层 → 壁纸被洗白；
+// 这里改为透明，保证"背景透明度"滑块的每一档都只有一层蒙层。
 #root {
-  background-color: color-mix(in srgb, var(--color-content-background, var(--luminous-bg-base, #111318)) calc(var(--lx-bg-alpha, 1) * 100%), transparent);
+  background-color: transparent;
 }
 
 // ---------- 玻璃面板增强版 (深色 / 浅色自适应) ----------

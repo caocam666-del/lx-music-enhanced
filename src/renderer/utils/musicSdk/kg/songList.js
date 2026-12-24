@@ -2,6 +2,9 @@ import { httpFetch } from '../../request'
 import { decodeName, formatPlayTime, sizeFormate, dateFormat, formatPlayCount } from '../../index'
 import infSign from '@renderer/utils/musicSdk/kg/vendors/infSign.min'
 import { signatureParams } from './util'
+import { setLruEntry } from '@renderer/utils/lruMap'
+
+const CHAIN_CACHE_LIMIT = 60
 
 const handleSignature = (id, page, limit) => new Promise((resolve, reject) => {
   infSign({ appid: 1058, type: 0, module: 'playlist', page, pagesize: limit, specialid: id }, null, {
@@ -531,7 +534,7 @@ export default {
     }).promise
     let result = body.match(/var\sphpParam\s=\s({.+?});/)
     if (result) result = JSON.parse(result[1])
-    this.cache.set(chain, result)
+    setLruEntry(this.cache, chain, result, CHAIN_CACHE_LIMIT)
     return result
   },
 
@@ -545,7 +548,8 @@ export default {
     }).promise
     let result = body.match(/var\sdataFromSmarty\s=\s(\[.+?\])/)
     if (result) result = JSON.parse(result[1])
-    this.cache.set(chain, result)
+    // 修复：原来用 chain 写入导致 key 永远无法命中，统一用 key 并限制缓存容量
+    setLruEntry(this.cache, key, result, CHAIN_CACHE_LIMIT)
     result = await this.getMusicInfos(result)
     // console.log(info, songInfo)
     return result

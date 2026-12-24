@@ -70,18 +70,37 @@ export default () => {
     const mediaDeviceId = appSetting['player.mediaDeviceId']
     const device = await getMediaDevice(mediaDeviceId)
 
-    handleDeviceChange(device.label)
+    // Luminous Harmonic: 启动时不再枚举设备（见下方说明），首次拿到设备标签只做记录，
+    // 不当作"设备被移除"触发暂停。
+    if (prevDeviceLabel == null) prevDeviceLabel = device.label
+    else handleDeviceChange(device.label)
 
     if (device.deviceId == mediaDeviceId) prevDeviceLabel = device.label
     else void setMediaDevice(device.deviceId, device.label)
   }
 
+  /**
+   * Luminous Harmonic: 内存优化 — 启动时不再调用 enumerateDevices()。
+   * 实测 enumerateDevices() 会拉起 Chromium 的 audio.mojom.AudioService (~75MB) 与
+   * video_capture.mojom.VideoCaptureService (~105MB) 两个常驻 utility 进程；
+   * 而我们只需要把已保存的 audio output deviceId 交给 setSinkId（默认设备无需枚举）。
+   * 设备列表/标签只在「播放与音频」设置页或 devicechange 事件时枚举。
+   */
+  const applyDeviceId = (deviceId: string) => {
+    prevDeviceId = deviceId
+    setMediaDeviceId(deviceId).catch(() => {
+      if (deviceId == 'default') return
+      prevDeviceId = 'default'
+      saveMediaDeviceId('default')
+      void setMediaDeviceId('default').catch(_ => _)
+    })
+  }
+  applyDeviceId(appSetting['player.mediaDeviceId'] || 'default')
+
   watch(() => appSetting['player.mediaDeviceId'], (id) => {
     if (prevDeviceId == id) return
-    void getMediaDevice(id).then(async({ deviceId, label }) => setMediaDevice(deviceId, label))
+    applyDeviceId(id)
   })
-
-  void getMediaDevice(appSetting['player.mediaDeviceId']).then(async({ deviceId, label }) => setMediaDevice(deviceId, label))
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   navigator.mediaDevices.addEventListener('devicechange', handleMediaListChange)

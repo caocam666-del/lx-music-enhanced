@@ -1,5 +1,8 @@
 // const path = require('path')
 import { app } from 'electron'
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { mainHandle, mainOn } from '@common/mainIpc'
 import { WIN_MAIN_RENDERER_EVENT_NAME } from '@common/ipcNames'
 // import { name as defaultName } from '../../../../../package.json'
@@ -138,6 +141,26 @@ export default () => {
   })
   mainHandle<string>(WIN_MAIN_RENDERER_EVENT_NAME.remove_theme, async({ params: id }) => {
     removeTheme(id)
+  })
+
+  // Luminous Harmonic: 自定义壁纸落盘为 LxDatas/wallpaper.<ext>，返回 file:// URL。
+  // 之前整张图的 base64 data URL 存在 localStorage (8MB+)，启动/每次读取都会复制大字符串。
+  mainHandle<string, string>(WIN_MAIN_RENDERER_EVENT_NAME.save_wallpaper, async({ params: dataUrl }) => {
+    const match = /^data:image\/([\w.+-]+);base64,(.+)$/.exec(dataUrl)
+    if (!match) throw new Error('invalid wallpaper data')
+    const rawExt = match[1].toLowerCase()
+    const ext = rawExt === 'jpeg' ? 'jpg' : rawExt === 'svg+xml' ? 'svg' : rawExt
+    const dir = global.lxDataPath
+    mkdirSync(dir, { recursive: true })
+    const filename = `wallpaper.${ext}`
+    const filePath = path.join(dir, filename)
+    writeFileSync(filePath, Buffer.from(match[2], 'base64'))
+    for (const name of readdirSync(dir)) {
+      if (/^wallpaper\./.test(name) && name !== filename) {
+        try { unlinkSync(path.join(dir, name)) } catch {}
+      }
+    }
+    return pathToFileURL(filePath).href
   })
 }
 

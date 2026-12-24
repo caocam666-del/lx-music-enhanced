@@ -1,32 +1,30 @@
-// Luminous Harmonic: 壁纸应用 + 亮度自适应透明度
-// 应用壁纸时对图做 32px 缩略采样, 按平均亮度写 --lx-wallpaper-opacity:
-// 亮壁纸调低 (0.28) 防止内容区发白发虚, 暗壁纸可稍高 (0.5) 保持氛围 —
-// 对标 Pure-music app_shell 的壁纸亮度自适应遮罩思路。
-// (--lx-wallpaper-opacity 由 luminous.less 读取, 无壁纸时保持默认 0.4)
+// Luminous Harmonic: 壁纸应用 + 可读性蒙层联动
+// 壁纸强度 / 背景透明度 / 可读性蒙层统一由 CSS 变量驱动 (见 visualPreferences.ts / luminous.less)：
+//   --lx-wallpaper-alpha  壁纸层透明度 (0.55~1.0, 由"背景强度"滑块决定)
+//   --lx-bg-alpha         主题底色薄纱透明度 (由"背景透明度"滑块决定)
+//   --wallpaper-scrim-opacity 可读性蒙层 (由"壁纸可读性"滑块决定)
+// 这里只负责切换壁纸内容与 html.has-wallpaper 状态类, 不再按壁纸亮度压暗透明度
+// (之前亮色壁纸被压到 0.28, 浅色主题下几乎看不见)。
+import { saveWallpaperImage } from '@renderer/utils/ipc'
 
-const applyLuminance = dataUrl => {
-  const image = new window.Image()
-  image.onload = () => {
-    try {
-      const canvas = document.createElement('canvas')
-      canvas.width = 32
-      canvas.height = 32
-      const context = canvas.getContext('2d', { willReadFrequently: true })
-      context.drawImage(image, 0, 0, 32, 32)
-      const { data } = context.getImageData(0, 0, 32, 32)
-      let total = 0
-      for (let i = 0; i < data.length; i += 4) {
-        total += (data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000
-      }
-      const luminance = total / (data.length / 4)
-      // 亮 (>170) 0.28 / 中 (85~170) 0.4 / 暗 (<85) 0.5
-      const opacity = luminance > 170 ? 0.28 : (luminance < 85 ? 0.5 : 0.4)
-      document.documentElement.style.setProperty('--lx-wallpaper-opacity', String(opacity))
-    } catch {
-      // 采样失败保持默认透明度
-    }
+const setWallpaperActive = active => {
+  document.documentElement.classList.toggle('has-wallpaper', !!active)
+}
+
+/**
+ * 把壁纸 data URL 落盘到 LxDatas，localStorage 只保留 file:// URL。
+ * 兼容旧数据：首次启动读取到旧版 base64 时会自动迁移。
+ */
+export const persistWallpaperDataUrl = async dataUrl => {
+  if (!dataUrl || !dataUrl.startsWith('data:')) return dataUrl
+  try {
+    const url = await saveWallpaperImage(dataUrl)
+    window.localStorage.setItem('lx-wallpaper', url)
+    return url
+  } catch (err) {
+    console.warn('[wallpaper] failed to persist image to disk', err)
+    return dataUrl
   }
-  image.src = dataUrl
 }
 
 export const applyWallpaper = dataUrl => {
@@ -46,10 +44,8 @@ export const applyWallpaper = dataUrl => {
       video.style.display = 'none'
     }
     window.localStorage.removeItem('lx-we-current')
-    applyLuminance(dataUrl)
-  } else {
-    document.documentElement.style.removeProperty('--lx-wallpaper-opacity')
   }
+  setWallpaperActive(!!dataUrl)
 }
 
 // Luminous Harmonic: 模糊底衬层开关 — 仅 WE 场景/web (方形预览图 contain 显示) 时启用
@@ -75,12 +71,12 @@ const showBackdrop = url => {
 // 放大到 ~1900px 宽 (2.4x 上采样 → 模糊) 且竖向只显示中间 ~55% (只显示一部分)。
 // 现在: 图片壁纸用项目原文件 (mediaUrl, 通常全高清) + cover;
 //       场景/web 壁纸用预览图 + contain 完整清晰显示 (两侧透出流光背景)。
-// 同时 WE 壁纸不做亮度自适应遮罩 (--lx-wallpaper-opacity 固定 1), 与视频层观感一致。
+// 同时 WE 壁纸与自定义壁纸共用 --lx-wallpaper-alpha（"背景强度"滑块），不再按亮度自适应压暗。
 export const applyWallpaperEngine = (item) => {
   const video = document.getElementById('lx-wallpaper-video')
   const bg = document.getElementById('lx-wallpaper-bg')
   if (!item || (!item.mediaUrl && !item.previewUrl)) {
-    // 清除 WE 壁纸: 停视频 + 清静态层与底衬, 透明度交还给自定义壁纸的亮度自适应
+    // 清除 WE 壁纸: 停视频 + 清静态层与底衬, 透明度交还给自定义壁纸的强度设置
     if (video) {
       video.pause()
       video.removeAttribute('src')
@@ -91,8 +87,8 @@ export const applyWallpaperEngine = (item) => {
       bg.style.backgroundSize = ''
     }
     hideBackdrop()
-    document.documentElement.style.removeProperty('--lx-wallpaper-opacity')
     window.localStorage.removeItem('lx-we-current')
+    setWallpaperActive(false)
     return
   }
   window.localStorage.setItem('lx-we-current', JSON.stringify({
@@ -105,7 +101,7 @@ export const applyWallpaperEngine = (item) => {
   // Luminous Harmonic: 与自定义壁纸互斥 — 选中 WE 壁纸时清掉自定义壁纸,
   // 否则启动恢复时自定义壁纸会覆盖 WE 壁纸 (表现同上)
   window.localStorage.removeItem('lx-wallpaper')
-  document.documentElement.style.setProperty('--lx-wallpaper-opacity', '1')
+  setWallpaperActive(true)
   const hideVideo = () => {
     if (!video) return
     video.pause()

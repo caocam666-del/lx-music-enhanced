@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import dns from 'dns'
 import { decodeName } from '@renderer/utils'
+import { setLruEntry } from '@renderer/utils/lruMap'
 
 export const toMD5 = str => crypto.createHash('md5').update(str).digest('hex')
 
@@ -10,15 +11,19 @@ export const getHostIp = hostname => {
   const result = ipMap.get(hostname)
   if (typeof result === 'object') return result
   if (result === true) return
-  ipMap.set(hostname, true)
+  setLruEntry(ipMap, hostname, true, 200)
   // console.log(hostname)
   dns.lookup(hostname, {
     // family: 4,
     all: false,
   }, (err, address, family) => {
-    if (err) return console.log(err)
+    if (err) {
+      // 解析失败时移除占位，避免失败域名永久占用缓存且不再重试
+      ipMap.delete(hostname)
+      return console.log(err)
+    }
     // console.log(address, family)
-    ipMap.set(hostname, { address, family })
+    setLruEntry(ipMap, hostname, { address, family }, 200)
   })
 }
 

@@ -34,11 +34,11 @@
       <div :class="$style.sideTools">
         <control-btns part="left" />
       </div>
-      <div :class="$style.playControl">
+      <div :class="[$style.playControl, { [$style.auto]: autoHide }]" :data-play-controls-mode="autoHide ? 'auto' : 'always'">
         <button
           type="button" :class="$style.playBtn"
           :aria-label="$t('player__prev')" :title="$t('player__prev')"
-          @click="playPrev()"
+          @click="playPrev(); blurAfterMouseClick($event)"
 >
           <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-prevMusic" /></svg>
         </button>
@@ -47,7 +47,7 @@
           :class="[$style.playBtn, $style.mainPlayBtn]"
           :aria-label="isPlay ? $t('player__pause') : $t('player__play')"
           :title="isPlay ? $t('player__pause') : $t('player__play')"
-          @click="togglePlay"
+          @click="togglePlay(); blurAfterMouseClick($event)"
 >
           <span :class="[$style.iconMorph, { [$style.iconMorphActive]: isPlay }]">
             <svg class="icon-pause" viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-pause" /></svg>
@@ -57,7 +57,7 @@
         <button
           type="button" :class="$style.playBtn"
           :aria-label="$t('player__next')" :title="$t('player__next')"
-          @click="playNext()"
+          @click="playNext(); blurAfterMouseClick($event)"
 >
           <svg viewBox="0 0 1024 1024" aria-hidden="true"><use xlink:href="#icon-nextMusic" /></svg>
         </button>
@@ -78,6 +78,12 @@ import ControlBtns from './components/ControlBtns.vue'
 import { computed } from '@common/utils/vueTools'
 import { appSetting } from '@renderer/store/setting'
 const isSplitLayout = computed(() => appSetting['playDetail.layout'] === 'split')
+// Luminous Harmonic: 播放控制按钮（上一首/播放暂停/下一首）显示方式 — always 常驻 / auto 鼠标移入显示
+const autoHide = computed(() => appSetting['playDetail.playControls'] === 'auto')
+// 鼠标点击后主动失焦，避免按钮获得持续焦点让自动隐藏控制条滞留；键盘触发（detail === 0）保留焦点
+const blurAfterMouseClick = (event) => {
+  if (event.detail > 0) event.currentTarget.blur()
+}
 
 const {
   nowPlayTimeStr,
@@ -200,11 +206,21 @@ const {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  // Luminous Harmonic: 控制排 hover 渐显降噪（Pure-music _AutoHidingControlBar 思路）—
-  // 上一首/下一首非悬停时 0.35 透明度，播放键常显；悬停 .playControl 或键盘聚焦时全部浮现
-  &:not(:hover):not(:focus-within) {
-    .playBtn { opacity: .35; }
-    .mainPlayBtn { opacity: 1; }
+  opacity: 1;
+  transform: none;
+  transition: opacity .22s ease, transform .22s ease;
+  // Luminous Harmonic: 移入显示（借鉴 Pure-music 自动隐藏控制条）—
+  // 整组（上一首/播放暂停/下一首）默认隐藏但保留占位（布局不跳动），
+  // 鼠标移入控制区或键盘聚焦（:focus-visible）时浮现；隐藏态按钮不可点击，避免"看不见但能点到"。
+  &.auto {
+    opacity: 0;
+    transform: translateY(8px);
+    .playBtn { pointer-events: none; }
+    &:hover, &:has(.playBtn:focus-visible) {
+      opacity: 1;
+      transform: none;
+      .playBtn { pointer-events: auto; }
+    }
   }
 }
 
@@ -301,8 +317,10 @@ const {
 @media (prefers-reduced-motion: reduce) {
   .footer,
   .sideTools,
+  .playControl,
   .playBtn { transition: none; }
 }
+:global(.disableAnimation) .playControl { transition: none; }
 :global(.splitLayout) .footer {
   padding: 10px 8px 16px;
   min-height: 148px;

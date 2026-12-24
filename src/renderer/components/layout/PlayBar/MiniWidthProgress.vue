@@ -323,10 +323,10 @@ export default {
 .retryBtn {
   flex: none;
   padding: 0 6px;
-  border: 1px solid var(--detail-accent-color, var(--color-primary-alpha-500));
+  border: 1px solid var(--player-accent, var(--color-primary-alpha-500));
   border-radius: 999px;
-  background: var(--detail-accent-color, var(--color-primary-alpha-100));
-  color: var(--detail-accent-color, var(--color-primary));
+  background: var(--player-accent, var(--color-primary-alpha-100));
+  color: var(--player-accent, var(--color-primary));
   font: inherit;
   font-size: 10px;
   line-height: 18px;
@@ -449,7 +449,7 @@ export default {
   width: 32px;
   border-radius: 50%;
   // Luminous Harmonic: 详情页打开时跟随 accent, 关闭回退主题色
-  background-color: var(--detail-accent-color, var(--color-primary));
+  background-color: var(--player-accent, var(--color-primary));
   color: var(--color-on-primary, var(--color-primary-font, #fff));
   display: flex;
   align-items: center;

@@ -47,7 +47,7 @@ import useApp from '@renderer/core/useApp'
 import useGlobalCoverTheme from '@renderer/core/useApp/useGlobalCoverTheme'
 import { appSetting } from '@renderer/store/setting'
 import { themeShouldUseDarkColors } from '@renderer/store'
-import { applyWallpaper, restoreWallpaperEngine } from '@renderer/utils/wallpaper'
+import { applyWallpaper, restoreWallpaperEngine, persistWallpaperDataUrl } from '@renderer/utils/wallpaper'
 import { applyVisualPreferences } from '@renderer/utils/visualPreferences'
 import { restartApp } from '@renderer/utils/ipc'
 // Luminous Harmonic: 启动时恢复上次的 Wallpaper Engine 壁纸
@@ -65,7 +65,7 @@ applyVisualPreferences()
 // 这样"压暗/提亮"都只会增加正文对比度，不会把深色文字压在暗背景上。
 const applyWallpaperScrim = () => {
   const value = Number(appSetting['common.wallpaperScrim'])
-  const clamped = Number.isFinite(value) ? Math.min(80, Math.max(0, value)) : 20
+  const clamped = Number.isFinite(value) ? Math.min(80, Math.max(0, value)) : 28
   document.documentElement.style.setProperty('--wallpaper-scrim-opacity', String(clamped / 100))
 }
 watch(() => appSetting['common.wallpaperScrim'], applyWallpaperScrim, { immediate: true })
@@ -114,7 +114,14 @@ onMounted(() => {
   // Luminous Harmonic: 启动时恢复壁纸 — WE 壁纸优先 (restoreWallpaperEngine 见上方 onMounted);
   // 二者写同一背景层, 仅当没有 WE 壁纸时才恢复自定义壁纸 (兼容互斥改造前的存量数据)
   const savedWallpaper = localStorage.getItem('lx-wallpaper')
-  if (savedWallpaper && !localStorage.getItem('lx-we-current')) applyWallpaper(savedWallpaper)
+  if (savedWallpaper && !localStorage.getItem('lx-we-current')) {
+    // 旧版把整张壁纸以 base64 存在 localStorage；首次启动时迁移到 LxDatas 文件
+    if (savedWallpaper.startsWith('data:')) {
+      void persistWallpaperDataUrl(savedWallpaper).then((url) => { applyWallpaper(url) })
+    } else {
+      applyWallpaper(savedWallpaper)
+    }
+  }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGoHomeKey, true)
@@ -155,8 +162,9 @@ body {
   position: relative;
   overflow: hidden;
   color: var(--color-font);
-  transition: background-color @transition-normal;
-  background-color: color-mix(in srgb, var(--color-content-background, var(--luminous-bg-base, #111318)) calc(var(--lx-bg-alpha, 1) * 100%), transparent);
+  // Luminous Harmonic: 背景底色统一由 #luminous-bg 负责（见 luminous.less）;
+  // #root 保持透明, 避免浅色主题下同色背景叠两层把自定义壁纸洗白
+  background-color: transparent;
   box-sizing: border-box;
 }
 
@@ -239,10 +247,11 @@ html.lx-maximized.transparent {
 html[data-theme-dark='0'] #lx-wallpaper-scrim {
   background: #fff;
 }
-// 仅在确实存在壁纸时启用，避免无壁纸时把普通主题背景压暗。
+// 仅在确实存在壁纸时启用（wallpaper.js 在应用/清除壁纸时切换 html.has-wallpaper）。
 #container:has(#lx-wallpaper-bg[style*='url(']) #lx-wallpaper-scrim,
-#container:has(#lx-wallpaper-video[src]) #lx-wallpaper-scrim {
-  opacity: var(--wallpaper-scrim-opacity, 0.2);
+#container:has(#lx-wallpaper-video[src]) #lx-wallpaper-scrim,
+html.has-wallpaper #lx-wallpaper-scrim {
+  opacity: var(--wallpaper-scrim-opacity, 0.28);
 }
 
 // Scope cover tint to the main pane. #player and the detail overlay are siblings
@@ -307,13 +316,8 @@ html[data-theme-dark='0'] #lx-wallpaper-scrim {
 
 
 .view-container {
+  // Luminous Harmonic: 打开局内弹窗时不再压低背景透明度，弹窗磨砂玻璃负责层次感
   transition: opacity @transition-normal;
-}
-#root.show-modal > .view-container {
-  opacity: .9;
-}
-#view.show-modal > .view-container {
-  opacity: .2;
 }
 
 </style>

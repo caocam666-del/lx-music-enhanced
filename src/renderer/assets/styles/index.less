@@ -280,8 +280,10 @@
   --color-badge-secondary: #4baed5;
   --color-badge-tertiary: #e7aa36;
 
-  --color-font: var(--color-850);
-  --color-font-label: var(--color-450);
+  --color-font: var(--color-1000);
+  // Luminous Harmonic: 次级文字不再取 --color-450（明暗主题对比度仅 2.8~4.4:1），
+  // 改为从正文色与内容背景按 70% 混合，自动适配深浅主题，保证 WCAG AA ≥4.5:1
+  --color-font-label: color-mix(in srgb, var(--color-font) 70%, var(--color-content-background));
   --color-primary-font: var(--color-primary);
   --color-primary-font-hover: var(--color-primary-alpha-300);
   --color-primary-font-active: var(--color-primary-dark-100-alpha-200);

@@ -583,10 +583,13 @@ const promoteShadow = () => {
 }
 
 // 智能衔接: 采样结尾能量, 自然衰减→fade, 高能收尾→crossfade
+// Luminous Harmonic: 复用时间域采样缓冲, 避免每次调用都新建 Uint8Array
+let smartSampleBuf: Uint8Array<ArrayBuffer> | null = null
 const sampleSmart = (remaining: number) => {
   if (!analyser) return
   try {
-    const buf = new Uint8Array(analyser.fftSize)
+    if (!smartSampleBuf || smartSampleBuf.length !== analyser.fftSize) smartSampleBuf = new Uint8Array(analyser.fftSize)
+    const buf = smartSampleBuf
     analyser.getByteTimeDomainData(buf)
     let sum = 0
     for (let i = 0; i < buf.length; i++) {

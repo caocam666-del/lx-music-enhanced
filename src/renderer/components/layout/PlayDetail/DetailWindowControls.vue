@@ -11,16 +11,16 @@
     <div data-titlebar-blank :class="$style.blankSpace" aria-hidden="true" />
     <div :class="$style.dragSpace" aria-hidden="true" />
     <div :class="$style.controls" :style="controlsStyle" :data-window-controls-tinted="controlsStyle ? 'true' : 'false'">
-      <button type="button" data-detail-window-action="hide" :title="$t('player__hide_detail_tip')" :aria-label="$t('player__hide_detail_tip')" @click="hide">
+      <button type="button" data-detail-window-action="hide" :title="$t('player__hide_detail_tip')" :aria-label="$t('player__hide_detail_tip')" @click="hide(); blurAfterMouseClick($event)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
       </button>
-      <button v-if="isFullscreen" type="button" data-detail-window-action="fullscreen" :title="$t('fullscreen_exit')" :aria-label="$t('fullscreen_exit')" @click="fullscreenExit">
+      <button v-if="isFullscreen" type="button" data-detail-window-action="fullscreen" :title="$t('fullscreen_exit')" :aria-label="$t('fullscreen_exit')" @click="fullscreenExit(); blurAfterMouseClick($event)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6" /></svg>
       </button>
-      <button type="button" data-detail-window-action="minimize" :title="$t('min')" :aria-label="$t('min')" @click="minimize">
+      <button type="button" data-detail-window-action="minimize" :title="$t('min')" :aria-label="$t('min')" @click="minimize(); blurAfterMouseClick($event)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
       </button>
-      <button type="button" data-detail-window-action="close" :class="$style.close" :title="$t('close')" :aria-label="$t('close')" @click="close">
+      <button type="button" data-detail-window-action="close" :class="$style.close" :title="$t('close')" :aria-label="$t('close')" @click="close(); blurAfterMouseClick($event)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
       </button>
     </div>
@@ -56,6 +56,10 @@ const controlsStyle = computed(() => {
   }
 })
 const { handleTitlebarDoubleClick, handleTitlebarMouseDown, cancelTitlebarDoubleClick } = useTitlebarDoubleClick()
+// 鼠标点击后主动失焦，避免按钮获得持续焦点让移入显示的控制条滞留；键盘触发（detail === 0）保留焦点
+const blurAfterMouseClick = (event) => {
+  if (event.detail > 0) event.currentTarget.blur()
+}
 const onLeave = () => { hovered.value = false; cancelTitlebarDoubleClick() }
 const hide = () => { setShowPlayerDetail(false) }
 const minimize = () => { minWindow() }
@@ -131,7 +135,9 @@ const fullscreenExit = () => {
 // Opacity-only hiding keeps the buttons in the keyboard tab order. Focus and
 // hover reveal the whole group, and focus-within prevents collapse on mouseleave.
 .auto .controls { opacity: 0; transform: translateY(-5px); pointer-events: none; }
-.auto.revealed .controls, .auto:hover .controls, .auto:focus-within .controls { opacity: 1; transform: none; pointer-events: auto; }
+.auto.revealed .controls,
+.auto:hover .controls,
+.auto:has(.controls button:focus-visible) .controls { opacity: 1; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .controls, .controls button { transition: none; } }
 :global(.disableAnimation) .controls, :global(.disableAnimation) .controls button { transition: none; }
 </style>

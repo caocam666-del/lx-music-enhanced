@@ -20,25 +20,23 @@ import MiniWidthProgress from './MiniWidthProgress.vue'
 import FullWidthProgress from './FullWidthProgress.vue'
 import MiddleWidthProgress from './MiddleWidthProgress.vue'
 
-// Compute from the same settings as the detail controls, even while the detail
-// overlay is closed. Local aliases prevent stale root variables after closing it.
+// Luminous Harmonic: 播放栏取色归入「全局封面取色」（common.globalCoverColor），
+// 与详情页背景配色/功能组件颜色设置彻底解绑；只输出 --player-* 变量，不污染详情页
 const accentStyles = computed(() => {
-  const followCover = appSetting['common.playBarColorSource'] === 'cover'
+  const followCover = appSetting['common.globalCoverColor'] !== 'off' && !!musicInfo.pic
   const accent = computeDetailAccentStable({
     coverAccent: coverAccent.value,
-    // 与详情页流光背景同一套调色板，保证播放栏控件颜色和背景同源
     palette: coverPalette.value,
-    backgroundMode: followCover ? appSetting['playDetail.backgroundMode'] : 'theme',
-    uiAccent: followCover ? appSetting['playDetail.uiAccent'] : 'cover',
+    backgroundMode: 'cover',
+    uiAccent: 'cover',
     hasCover: !!musicInfo.pic,
   })
   const color = followCover ? accent.accentBright : 'var(--color-primary)'
   return {
     '--player-accent': color,
+    '--player-accent-bright': color,
     '--player-accent-soft': color,
-    '--detail-accent-color': color,
-    '--detail-accent-bright': color,
-    '--detail-on-accent': followCover ? accent.onAccent : 'var(--color-on-primary, var(--color-primary-font))',
+    '--player-on-accent': followCover ? accent.onAccent : 'var(--color-on-primary, var(--color-primary-font))',
     '--wave-progress-color': color,
     '--wave-progress-glow': `color-mix(in srgb, ${color} 45%, transparent)`,
   }

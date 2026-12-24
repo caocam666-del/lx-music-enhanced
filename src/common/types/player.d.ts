@@ -37,6 +37,8 @@ declare namespace LX {
       collect: boolean
       volume: number
       mute: boolean
+      /** 当前封面取色（"r, g, b"），用于自定义托盘菜单与详情页同源强调色 */
+      coverAccent?: string
     }
   }
 }

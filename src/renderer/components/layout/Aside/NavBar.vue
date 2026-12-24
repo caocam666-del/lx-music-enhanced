@@ -73,7 +73,13 @@ const groups = [
   &.active { background: var(--ui-selected); color: var(--color-primary); font-weight: 600; }
 }
 .iconBox { flex: none; display: grid; place-items: center; width: 20px; height: 20px; svg { width: 20px; height: 20px; fill: currentColor; } }
-.toggle { color: var(--ui-muted); flex: none; .iconBox svg { fill: none; } }
+.toggle {
+  color: var(--ui-text);
+  font-weight: 500;
+  flex: none;
+  .iconBox svg { fill: none; }
+  &:hover { color: var(--color-primary); }
+}
 .label { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collapsed {
   .groupLabel { height: 8px; overflow: hidden; font-size: 0; padding: 0; margin-bottom: 4px; }

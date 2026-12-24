@@ -140,12 +140,12 @@ dd
 dd(:aria-label="$t('setting__play_mediaDevice_title')")
   h3#play_mediaDevice {{ $t('setting__play_mediaDevice') }}
   div
-    base-selection.gap-left(v-model="mediaDeviceId" :list="mediaDevices" item-key="deviceId" item-name="label" @change="handleMediaDeviceIdChnage")
+    base-selection.gap-left(v-model="mediaDeviceId" :list="mediaDevices" item-key="deviceId" item-name="label" @click="getMediaDevice" @change="handleMediaDeviceIdChnage")
 user-api-modal(v-model="isShowUserApiModal")
 </template>
 
 <script>
-import { ref, computed, onBeforeUnmount, watch } from '@common/utils/vueTools'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
 import { hasInitedAdvancedAudioFeatures, setMediaDeviceId } from '@renderer/plugins/player'
 import { dialog } from '@renderer/plugins/Dialog'
 import { useI18n } from '@renderer/plugins/i18n'
@@ -233,14 +233,29 @@ export default {
     }
     const playQualityList = [...TRY_QUALITYS_LIST, '128k'].reverse()
 
-    const mediaDevices = ref([])
+    const defaultDevice = computed(() => ({ deviceId: 'default', label: t('setting__play_media_device_default') }))
+    const mediaDevices = ref([{ deviceId: 'default', label: '' }])
     const getMediaDevice = async() => {
-      const devices = await navigator.mediaDevices.enumerateDevices()
-      let audioDevices = devices.filter(device => device.kind === 'audiooutput')
-      mediaDevices.value = audioDevices
-      // console.log(this.mediaDevices)
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        const audioDevices = devices
+          .filter(device => device.kind === 'audiooutput')
+          .map((device, index) => ({
+            deviceId: device.deviceId || `output_${index}`,
+            label: device.label || (device.deviceId === 'default' ? defaultDevice.value.label : `${t('setting__play_mediaDevice')} ${index + 1}`),
+          }))
+        // 默认输出置顶，其余保持系统顺序
+        audioDevices.sort((a, b) => (a.deviceId === 'default' ? -1 : b.deviceId === 'default' ? 1 : 0))
+        mediaDevices.value = audioDevices.length ? audioDevices : [defaultDevice.value]
+      } catch (err) {
+        console.warn('[setting] enumerate audio devices failed', err)
+        mediaDevices.value = [defaultDevice.value]
+      }
     }
-    void getMediaDevice()
+    // 进入「播放与音频」设置页时枚举一次，保证下拉框始终有当前设备；启动时仍不枚举以避免常驻 AudioService
+    onMounted(() => {
+      void getMediaDevice()
+    })
 
     navigator.mediaDevices.addEventListener('devicechange', getMediaDevice)
     onBeforeUnmount(() => {

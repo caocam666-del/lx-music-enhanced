@@ -15,9 +15,25 @@ export const setUserLists = (lists: LX.List.UserListInfo[]) => {
   return userLists
 }
 
+// Luminous Harmonic: 列表歌曲缓存上限 — 之前所有打开过的列表都会常驻 allMusicList，
+// 歌单/试听列表很大时内存只增不减。这里只保留最近 8 个列表 + 正在播放列表 + 常用列表，
+// 其余被淘汰后下次进入该列表会重新从主进程读取（不影响数据与功能）。
+const MAX_CACHED_LISTS = 8
+const PROTECTED_LIST_IDS = new Set<string>([LIST_IDS.DEFAULT, LIST_IDS.LOVE, LIST_IDS.TEMP, LIST_IDS.DOWNLOAD])
+const evictMusicLists = (keepId: string) => {
+  if (allMusicList.size <= MAX_CACHED_LISTS) return
+  const playingListId = window.lxData?.playInfo?.playerListId
+  for (const id of allMusicList.keys()) {
+    if (allMusicList.size <= MAX_CACHED_LISTS) break
+    if (id === keepId || id === playingListId || PROTECTED_LIST_IDS.has(id)) continue
+    allMusicList.delete(id)
+  }
+}
+
 export const setMusicList = (listId: string, musicList: LX.Music.MusicInfo[]) => {
   const list = markRawList(musicList)
   allMusicList.set(listId, list)
+  evictMusicLists(listId)
   return list
 }
 

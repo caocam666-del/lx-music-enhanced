@@ -78,5 +78,8 @@ export const playedList = window.lxData.playedList = shallowReactive<LX.Player.P
 
 export const tempPlayList = shallowReactive<LX.Player.PlayMusicInfo[]>([])
 
+/** 当前播放歌曲是否已在「我的收藏」中（播放栏与托盘菜单爱心共用） */
+export const isCollected = ref(false)
+
 window.lxData.playInfo = playInfo
 window.lxData.playMusicInfo = playMusicInfo
